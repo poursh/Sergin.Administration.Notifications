@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Sergin.Administration.Notifications.Application;
 using Sergin.Administration.Notifications.Application.Configurations;
 using Sergin.Administration.Notifications.Application.Contracts;
+using Sergin.Administration.Notifications.Application.Notifications;
 using Sergin.Administration.Notifications.Domain.Notifications;
 using Sergin.Administration.Notifications.Infrastructure.Data;
 using Sergin.Administration.Notifications.Infrastructure.Notifications;
@@ -40,6 +41,7 @@ public sealed class NotificationsModule : ISerginWebApiModule, ISerginWebUiModul
         services.AddModuleDbContext<NotificationsDbContext, INotificationsDbContext, INotificationsUnitOfWork>(configuration, NotificationsDbContext.Schema);
 
         services.AddTransient<INotificationRepository, NotificationRepository>();
+        services.AddSingleton<INotificationSignal, NotificationSignal>();
     }
 
     public Task MigrateAsync(IServiceProvider services) => services.MigrateDbContextAsync<NotificationsDbContext>();
