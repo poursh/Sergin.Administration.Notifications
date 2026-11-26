@@ -132,15 +132,28 @@ namespace Sergin.Administration.Notifications.Infrastructure.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_notification");
 
+                    b.HasIndex("AudienceScopeId")
+                        .HasDatabaseName("ix_notification_audience_scope_id")
+                        .HasFilter("audience_scope_id IS NOT NULL AND deleted_at_utc IS NULL");
+
                     b.HasIndex("AudienceScopePath")
                         .HasDatabaseName("ix_notification_audience_scope_path");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("AudienceScopePath"), "gist");
 
+                    b.HasIndex("RequiredPermission")
+                        .HasDatabaseName("ix_notification_required_permission")
+                        .HasFilter("required_permission IS NOT NULL AND deleted_at_utc IS NULL");
+
                     b.HasIndex("SourceEventId")
                         .IsUnique()
                         .HasDatabaseName("ix_notification_source_event_id")
                         .HasFilter("source_event_id IS NOT NULL");
+
+                    b.HasIndex("RecipientUserId", "RaisedAtUtc")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_notification_recipient_user_id_raised_at_utc")
+                        .HasFilter("recipient_user_id IS NOT NULL AND deleted_at_utc IS NULL");
 
                     b.ToTable("notification", "nt", t =>
                         {

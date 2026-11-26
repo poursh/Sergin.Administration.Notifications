@@ -16,4 +16,7 @@ public static class NotificationTexts
     public static readonly TextDefinition MessageKindTitle = Category.Text("MessageKindTitle", "{Title}");
 
     public static readonly TextDefinition MessageKindBody = Category.Text("MessageKindBody", "{Body}");
+
+    /// <summary>The title of a stored notification whose kind is no longer in the catalog (its module was removed).</summary>
+    public static readonly TextDefinition UnknownKind = Category.Text("UnknownKind", "Notification");
 }

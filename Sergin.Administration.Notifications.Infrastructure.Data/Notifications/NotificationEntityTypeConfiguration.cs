@@ -82,6 +82,21 @@ internal sealed class NotificationEntityTypeConfiguration : IEntityTypeConfigura
             .HasMethod("gist")
             .HasDatabaseName("ix_notification_audience_scope_path");
 
+        // The inbox reads (NotificationQueryRepository), over live rows only: a reader's own notifications newest first,
+        // an audience by its scope id, and the permissions that narrow an audience.
+        builder.HasIndex(n => new { n.RecipientUserId, n.RaisedAtUtc })
+            .IsDescending(false, true)
+            .HasFilter("recipient_user_id IS NOT NULL AND deleted_at_utc IS NULL")
+            .HasDatabaseName("ix_notification_recipient_user_id_raised_at_utc");
+
+        builder.HasIndex(n => n.AudienceScopeId)
+            .HasFilter("audience_scope_id IS NOT NULL AND deleted_at_utc IS NULL")
+            .HasDatabaseName("ix_notification_audience_scope_id");
+
+        builder.HasIndex(n => n.RequiredPermission)
+            .HasFilter("required_permission IS NOT NULL AND deleted_at_utc IS NULL")
+            .HasDatabaseName("ix_notification_required_permission");
+
         builder.HasMany(n => n.Receipts)
             .WithOne()
             .HasForeignKey(r => r.NotificationId)

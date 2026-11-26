@@ -8,6 +8,9 @@ namespace Sergin.Administration.Notifications.Infrastructure.Data.Migrations;
 /// <inheritdoc />
 public partial class InitialCreate : Migration
 {
+    private static readonly string[] RecipientRaisedAtColumns = ["recipient_user_id", "raised_at_utc"];
+    private static readonly bool[] RecipientRaisedAtDescending = [false, true];
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -123,6 +126,28 @@ public partial class InitialCreate : Migration
             table: "notification",
             column: "audience_scope_path")
             .Annotation("Npgsql:IndexMethod", "gist");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_notification_audience_scope_id",
+            schema: "nt",
+            table: "notification",
+            column: "audience_scope_id",
+            filter: "audience_scope_id IS NOT NULL AND deleted_at_utc IS NULL");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_notification_recipient_user_id_raised_at_utc",
+            schema: "nt",
+            table: "notification",
+            columns: RecipientRaisedAtColumns,
+            descending: RecipientRaisedAtDescending,
+            filter: "recipient_user_id IS NOT NULL AND deleted_at_utc IS NULL");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_notification_required_permission",
+            schema: "nt",
+            table: "notification",
+            column: "required_permission",
+            filter: "required_permission IS NOT NULL AND deleted_at_utc IS NULL");
 
         migrationBuilder.CreateIndex(
             name: "ix_notification_source_event_id",
