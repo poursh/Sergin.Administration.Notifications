@@ -1,4 +1,5 @@
 using System.Reflection;
+using MediatR;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,7 +15,9 @@ using Sergin.Administration.Notifications.Infrastructure.Notifications.Repositor
 using Sergin.Administration.Notifications.Notifications;
 using Sergin.Administration.Notifications.Presentation.Blazor;
 using Sergin.Administration.Notifications.Presentation.Blazor.Notifications.Components;
+using Sergin.SharedKernel.Application.Events.Integration;
 using Sergin.SharedKernel.Application.Localizations;
+using Sergin.SharedKernel.Application.Securities.Authorization;
 using Sergin.SharedKernel.Infrastructure.Data.EFCore;
 using Sergin.SharedKernel.Modules;
 
@@ -50,6 +53,11 @@ public sealed class NotificationsModule : ISerginWebApiModule, ISerginWebUiModul
 
         services.AddOptions<NotificationOptions>().Bind(configuration.GetSection(NotificationOptions.SectionName)).ValidateOnStart();
         services.AddSingleton<IValidateOptions<NotificationOptions>, NotificationOptionsValidator>();
+        services.AddScoped<NotificationPurger>();
+        services.AddHostedService<NotificationPurgeService>();
+        services.AddTransient<
+            INotificationHandler<IntegrationEventNotification<ScopesMovedIntegrationEvent>>,
+            AudiencePathRewriteHandler>();
         services.AddTransient<INotificationRepository, NotificationRepository>();
         services.AddSingleton<INotificationSignal, NotificationSignal>();
         services.AddTransient<INotificationQueryRepository, NotificationQueryRepository>();
