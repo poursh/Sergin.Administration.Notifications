@@ -1,4 +1,5 @@
 using MudBlazor;
+using Sergin.Administration.Notifications.Application.Configurations.Notifications;
 using Sergin.SharedKernel.Modules;
 using Sergin.SharedKernel.Presentation.Blazor.Navigation;
 
@@ -18,5 +19,13 @@ public static class NotificationsNavigation
         Icons.Material.Filled.Notifications,
         Order: 500);
 
-    public static IReadOnlyCollection<SerginNavItem> Items { get; } = [Inbox];
+    /// <summary>The administrator's sent messages, for a holder of the Read permission.</summary>
+    public static SerginNavItem Messages { get; } = new(
+        NotificationsUiTexts.MessagesTitle,
+        "/nt/messages",
+        Icons.Material.Filled.Campaign,
+        Order: 500,
+        RequiredPermission: MessagePermissions.Read);
+
+    public static IReadOnlyCollection<SerginNavItem> Items { get; } = [Inbox, Messages];
 }

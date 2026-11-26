@@ -1,0 +1,4 @@
+@* The send form's body: plain text over several lines. *@
+<MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense" Lines="6" MaxLength="MaxLength"
+              Value="@(Value as string)" ValueChanged="TextChangedAsync" Immediate="true"
+              Label="@Localizer.Text(Field.Label.Label)" HelperText="@HintShown" />

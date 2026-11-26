@@ -10,6 +10,7 @@ using Sergin.Administration.Notifications.Domain.Notifications;
 using Sergin.Administration.Notifications.Infrastructure.Data;
 using Sergin.Administration.Notifications.Infrastructure.Notifications;
 using Sergin.Administration.Notifications.Infrastructure.Notifications.Repositories.Queries;
+using Sergin.Administration.Notifications.Notifications;
 using Sergin.Administration.Notifications.Presentation.Blazor;
 using Sergin.SharedKernel.Application.Localizations;
 using Sergin.SharedKernel.Infrastructure.Data.EFCore;
@@ -46,11 +47,10 @@ public sealed class NotificationsModule : ISerginWebApiModule, ISerginWebUiModul
         services.AddTransient<INotificationQueryRepository, NotificationQueryRepository>();
         services.AddScoped<NotificationReachResolver>();
         services.AddScoped<NotificationRenderer>();
+        services.AddMessageDependencies();
     }
 
     public Task MigrateAsync(IServiceProvider services) => services.MigrateDbContextAsync<NotificationsDbContext>();
 
-    public void MapEndpoints(RouteGroupBuilder group)
-    {
-    }
+    public void MapEndpoints(RouteGroupBuilder group) => group.MapMessageEndpoints();
 }

@@ -1,0 +1,9 @@
+@* The send form's audience: a select over the scopes the caller's grants reach, indented by depth. *@
+<MudSelect T="Guid" Variant="Variant.Outlined" Margin="Margin.Dense" Value="Picked" ValueChanged="PickedChangedAsync"
+           Label="@Localizer.Text(Field.Label.Label)" Placeholder="@Localizer.Text(NotificationsUiTexts.AudiencePick)"
+           HelperText="@HintShown" ToStringFunc="@NameOf">
+    @foreach (ScopeOption scope in scopes)
+    {
+        <MudSelectItem T="Guid" Value="@scope.Id"><span style="@IndentOf(scope)">@scope.Name</span></MudSelectItem>
+    }
+</MudSelect>
