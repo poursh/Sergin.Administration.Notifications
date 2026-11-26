@@ -11,11 +11,34 @@ public static class NotificationsUiTexts
 
     private static readonly TextCategory messages = Category.Child("Messages");
 
+    private static readonly TextCategory bell = Category.Child("Bell");
+
     public static readonly TextDefinition MenuTitle = Category.Text("MenuTitle", "Notifications");
 
     public static readonly TextDefinition InboxTitle = Category.Text("InboxTitle", "Inbox");
 
     public static readonly TextDefinition InboxEmpty = Category.Text("InboxEmpty", "You have no notifications.");
+
+    public static readonly TextDefinition BellTitle = bell.Text("Title", "Notifications");
+
+    public static readonly TextDefinition BellLabel = bell.Text(
+        "Label", "Notifications, {Count} unread", "{Count} is how many notifications the reader has not read, in the reader's digits.");
+
+    public static readonly TextDefinition MarkAllRead = bell.Text("MarkAllRead", "Mark all read");
+
+    public static readonly TextDefinition OpenInbox = bell.Text("OpenInbox", "Open inbox");
+
+    public static readonly TextDefinition Acknowledge = bell.Text("Acknowledge", "Acknowledge");
+
+    public static readonly TextDefinition Unread = bell.Text("Unread", "Unread");
+
+    public static readonly TextDefinition FilterUnreadOnly = Category.Text("FilterUnreadOnly", "Unread only");
+
+    public static readonly TextDefinition FilterKind = Category.Text("FilterKind", "Kind");
+
+    public static readonly TextDefinition FilterAllKinds = Category.Text("FilterAllKinds", "All kinds");
+
+    public static readonly TextDefinition KindMessage = Category.Text("KindMessage", "Message");
 
     public static readonly TextDefinition MessagesTitle = messages.Text("Title", "Messages");
 

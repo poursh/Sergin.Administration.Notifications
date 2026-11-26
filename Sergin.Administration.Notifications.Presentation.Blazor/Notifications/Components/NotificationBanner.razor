@@ -1,0 +1,22 @@
+@* The oldest important notification the user has not acknowledged, above every page, until they do. One at a time, not a
+   modal. Nothing renders until the first read succeeds, which is after the first interactive render. *@
+@inherits NotificationLiveComponent
+@if (banner is { } item)
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Class="sergin-notification-banner mb-2" Style="flex: 0 0 auto;" @key="item.Id">
+        <div class="d-flex align-center gap-3 flex-wrap">
+            <div class="flex-grow-1">
+                <MudText Typo="Typo.subtitle2">@item.Title</MudText>
+                @if (!string.IsNullOrWhiteSpace(item.Body))
+                {
+                    <MudText Typo="Typo.body2">@item.Body</MudText>
+                }
+            </div>
+            @if (Links.Resolve(item) is { } href)
+            {
+                <MudButton Href="@href" Variant="Variant.Outlined" Color="Color.Inherit" Size="Size.Small">@Localizer.Text(CommonTexts.Open)</MudButton>
+            }
+            <MudButton Variant="Variant.Outlined" Color="Color.Inherit" Size="Size.Small" OnClick="AcknowledgeAsync">@Localizer.Text(NotificationsUiTexts.Acknowledge)</MudButton>
+        </div>
+    </MudAlert>
+}

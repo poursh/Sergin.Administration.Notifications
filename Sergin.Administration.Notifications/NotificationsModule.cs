@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Sergin.Administration.Notifications.Application;
 using Sergin.Administration.Notifications.Application.Configurations;
 using Sergin.Administration.Notifications.Application.Contracts;
@@ -12,6 +13,7 @@ using Sergin.Administration.Notifications.Infrastructure.Notifications;
 using Sergin.Administration.Notifications.Infrastructure.Notifications.Repositories.Queries;
 using Sergin.Administration.Notifications.Notifications;
 using Sergin.Administration.Notifications.Presentation.Blazor;
+using Sergin.Administration.Notifications.Presentation.Blazor.Notifications.Components;
 using Sergin.SharedKernel.Application.Localizations;
 using Sergin.SharedKernel.Infrastructure.Data.EFCore;
 using Sergin.SharedKernel.Modules;
@@ -38,14 +40,21 @@ public sealed class NotificationsModule : ISerginWebApiModule, ISerginWebUiModul
 
     public IReadOnlyCollection<SerginNavItem> NavItems => NotificationsNavigation.Items;
 
+    public IReadOnlyCollection<Type> AppBarComponents => [typeof(NotificationBell)];
+
+    public IReadOnlyCollection<Type> PageBannerComponents => [typeof(NotificationBanner)];
+
     public void AddServices(IServiceCollection services, IConfigurationSection configuration)
     {
         services.AddModuleDbContext<NotificationsDbContext, INotificationsDbContext, INotificationsUnitOfWork>(configuration, NotificationsDbContext.Schema);
 
+        services.AddOptions<NotificationOptions>().Bind(configuration.GetSection(NotificationOptions.SectionName)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<NotificationOptions>, NotificationOptionsValidator>();
         services.AddTransient<INotificationRepository, NotificationRepository>();
         services.AddSingleton<INotificationSignal, NotificationSignal>();
         services.AddTransient<INotificationQueryRepository, NotificationQueryRepository>();
         services.AddScoped<NotificationReachResolver>();
+        services.AddSingleton<NotificationLinkResolver>();
         services.AddScoped<NotificationRenderer>();
         services.AddMessageDependencies();
     }

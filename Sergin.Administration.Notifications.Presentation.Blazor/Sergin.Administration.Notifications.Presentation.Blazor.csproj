@@ -6,6 +6,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<InternalsVisibleTo Include="Sergin.MeterMinder.IntegrationTests.All" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<ProjectReference Include="..\..\..\..\SharedKernel\Sergin.SharedKernel.Modules\Sergin.SharedKernel.Modules.csproj" />
 		<ProjectReference Include="..\..\..\..\SharedKernel\Sergin.SharedKernel.Presentation.Blazor\Sergin.SharedKernel.Presentation.Blazor.csproj" />
 		<ProjectReference Include="..\Sergin.Administration.Notifications.Application.Configurations\Sergin.Administration.Notifications.Application.Configurations.csproj" />
