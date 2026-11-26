@@ -25,6 +25,9 @@ internal sealed class NotificationsDbContext(DbContextOptions<NotificationsDbCon
     {
         modelBuilder.HasDefaultSchema(Schema);
 
+        // The audience scope path column.
+        modelBuilder.HasPostgresExtension("ltree");
+
         modelBuilder.ApplyConfigurationsFromAssembly(GetType().Assembly);
 
         modelBuilder.ApplyOutbox();
