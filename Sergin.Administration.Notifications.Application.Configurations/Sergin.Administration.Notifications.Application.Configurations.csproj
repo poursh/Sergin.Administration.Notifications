@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Sergin.Administration.Notifications.Application.Contracts\Sergin.Administration.Notifications.Application.Contracts.csproj" />
+  </ItemGroup>
+</Project>

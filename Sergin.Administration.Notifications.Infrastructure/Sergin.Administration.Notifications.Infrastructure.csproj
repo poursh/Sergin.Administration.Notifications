@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\..\SharedKernel\Sergin.SharedKernel.Infrastructure\Sergin.SharedKernel.Infrastructure.csproj" />
+		<ProjectReference Include="..\Sergin.Administration.Notifications.Application\Sergin.Administration.Notifications.Application.csproj" />
+		<ProjectReference Include="..\Sergin.Administration.Notifications.Infrastructure.Data\Sergin.Administration.Notifications.Infrastructure.Data.csproj" />
+	</ItemGroup>
+
+</Project>

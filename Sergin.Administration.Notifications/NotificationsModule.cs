@@ -1,0 +1,46 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Sergin.Administration.Notifications.Application;
+using Sergin.Administration.Notifications.Application.Configurations;
+using Sergin.Administration.Notifications.Application.Contracts;
+using Sergin.Administration.Notifications.Infrastructure.Data;
+using Sergin.Administration.Notifications.Presentation.Blazor;
+using Sergin.SharedKernel.Application.Localizations;
+using Sergin.SharedKernel.Infrastructure.Data.EFCore;
+using Sergin.SharedKernel.Modules;
+
+namespace Sergin.Administration.Notifications;
+
+public sealed class NotificationsModule : ISerginWebApiModule, ISerginWebUiModule
+{
+    public string Name => "Notifications";
+
+    public string Schema => NotificationsDbContext.Schema;
+
+    public Assembly ApplicationAssembly => NotificationsApplicationAssemblyReference.Assembly;
+
+    public Assembly ContractsAssembly => NotificationsApplicationContractsAssemblyReference.Assembly;
+
+    public Assembly ConfigurationsAssembly => NotificationsApplicationConfigurationsAssemblyReference.Assembly;
+
+    public Assembly UiAssembly => NotificationsBlazorAssemblyReference.Assembly;
+
+    public SerginNavGroup NavGroup => NotificationsNavigation.Group;
+
+    public TextDefinition NavCaption => NotificationsUiTexts.MenuTitle;
+
+    public IReadOnlyCollection<SerginNavItem> NavItems => NotificationsNavigation.Items;
+
+    public void AddServices(IServiceCollection services, IConfigurationSection configuration)
+    {
+        services.AddModuleDbContext<NotificationsDbContext, INotificationsDbContext, INotificationsUnitOfWork>(configuration, NotificationsDbContext.Schema);
+    }
+
+    public Task MigrateAsync(IServiceProvider services) => services.MigrateDbContextAsync<NotificationsDbContext>();
+
+    public void MapEndpoints(RouteGroupBuilder group)
+    {
+    }
+}

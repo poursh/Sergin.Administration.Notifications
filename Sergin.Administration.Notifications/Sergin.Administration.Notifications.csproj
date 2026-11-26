@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<ItemGroup>
+		<ProjectReference Include="..\Sergin.Administration.Notifications.Infrastructure\Sergin.Administration.Notifications.Infrastructure.csproj" />
+		<ProjectReference Include="..\Sergin.Administration.Notifications.Application.Configurations\Sergin.Administration.Notifications.Application.Configurations.csproj" />
+		<ProjectReference Include="..\Sergin.Administration.Notifications.Presentation.WebApi\Sergin.Administration.Notifications.Presentation.WebApi.csproj" />
+		<ProjectReference Include="..\Sergin.Administration.Notifications.Presentation.Blazor\Sergin.Administration.Notifications.Presentation.Blazor.csproj" />
+		<ProjectReference Include="..\..\..\..\SharedKernel\Sergin.SharedKernel.Modules\Sergin.SharedKernel.Modules.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+</Project>
