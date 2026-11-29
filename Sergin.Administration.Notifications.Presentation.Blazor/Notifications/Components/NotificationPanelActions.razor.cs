@@ -24,6 +24,9 @@ public sealed partial class NotificationPanelActions
     /// <summary>The unread count as of the last successful read.</summary>
     internal int Unread { get; private set; }
 
+    // Mounted on open, after the watcher read: start from its answer so Mark all read does not flicker disabled.
+    protected override void OnInitialized() => Unread = Summary.LastUnreadCount ?? 0;
+
     protected override async Task LoadOnceAsync()
     {
         ErrorOr<NotificationSummary> summary = await Summary.GetAsync();

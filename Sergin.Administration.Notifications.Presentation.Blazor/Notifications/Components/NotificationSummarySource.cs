@@ -38,6 +38,9 @@ public sealed class NotificationSummarySource(
     /// <summary>Whether the reader may open the Task runs page, as of the last load.</summary>
     public bool CanOpenTaskRuns { get; private set; }
 
+    /// <summary>The unread count of the last successful answer, or null while none was read.</summary>
+    public int? LastUnreadCount => last is { IsError: false } answer ? answer.Value.UnreadCount : null;
+
     /// <summary>Hears the user's signal, once; a component calls it before it subscribes itself.</summary>
     public void Listen()
     {
