@@ -1,4 +1,7 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Options;
+using Microsoft.JSInterop;
+using Sergin.SharedKernel.Presentation;
 using Sergin.SharedKernel.Presentation.Blazor.Aggregates.Model;
 using Sergin.SharedKernel.Presentation.Blazor.TimeZones;
 using Sergin.SharedKernel.Presentation.Localizations;
@@ -28,6 +31,9 @@ public sealed partial class MessageExpiryInput
     private IUiTimeZoneStore TimeZones { get; set; } = default!;
 
     [Inject]
+    private IOptions<SerginTimeZoneOptions> TimeZoneOptions { get; set; } = default!;
+
+    [Inject]
     private ICultureFormatter Formatter { get; set; } = default!;
 
     [Inject]
@@ -41,15 +47,35 @@ public sealed partial class MessageExpiryInput
     {
         if (firstRender)
         {
-            zone = await TimeZones.GetTimeZoneAsync();
+            zone = await ReadTimeZoneAsync();
             StateHasChanged();
         }
     }
 
     private async Task DayChangedAsync(DateTime? day)
     {
-        zone ??= await TimeZones.GetTimeZoneAsync();
+        zone ??= await ReadTimeZoneAsync();
 
         await ValueChanged.InvokeAsync(day is { } picked ? MessageExpiryDay.EndOfDayUtc(picked, zone) : null);
+    }
+
+    // The viewer's zone; the app's own when interop is not open yet or failed (OnAfterRenderAsync must not fault the circuit).
+    private async Task<TimeZoneInfo> ReadTimeZoneAsync()
+    {
+        try
+        {
+            return await TimeZones.GetTimeZoneAsync();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or JSException or JSDisconnectedException or TaskCanceledException)
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById(TimeZoneOptions.Value.TimeZone);
+            }
+            catch (Exception fallback) when (fallback is TimeZoneNotFoundException or InvalidTimeZoneException)
+            {
+                return TimeZoneInfo.Utc;
+            }
+        }
     }
 }

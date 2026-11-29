@@ -11,6 +11,7 @@ using Sergin.Administration.Notifications.Application.Notifications;
 using Sergin.Administration.Notifications.Domain.Notifications;
 using Sergin.Administration.Notifications.Infrastructure.Data;
 using Sergin.Administration.Notifications.Infrastructure.Notifications;
+using Sergin.Administration.Notifications.Infrastructure.Notifications.Repositories;
 using Sergin.Administration.Notifications.Infrastructure.Notifications.Repositories.Queries;
 using Sergin.Administration.Notifications.Notifications;
 using Sergin.Administration.Notifications.Presentation.Blazor;
@@ -61,8 +62,10 @@ public sealed class NotificationsModule : ISerginWebApiModule, ISerginWebUiModul
         services.AddTransient<INotificationRepository, NotificationRepository>();
         services.AddSingleton<INotificationSignal, NotificationSignal>();
         services.AddTransient<INotificationQueryRepository, NotificationQueryRepository>();
+        services.AddTransient<INotificationReceiptWriter, NotificationReceiptWriter>();
         services.AddScoped<NotificationReachResolver>();
         services.AddSingleton<NotificationLinkResolver>();
+        services.AddScoped<NotificationSummarySource>();
         services.AddScoped<NotificationRenderer>();
         services.AddMessageDependencies();
     }

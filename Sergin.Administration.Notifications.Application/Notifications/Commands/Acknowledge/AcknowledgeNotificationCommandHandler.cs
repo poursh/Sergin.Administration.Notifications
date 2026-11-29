@@ -1,5 +1,4 @@
 using Sergin.Administration.Notifications.Application.Contracts.Notifications.Commands.Acknowledge;
-using Sergin.Administration.Notifications.Domain.Notifications;
 using Sergin.SharedKernel.Application.Commands;
 using Sergin.SharedKernel.Application.Securities.Users;
 using Sergin.SharedKernel.Application.Times;
@@ -8,9 +7,7 @@ namespace Sergin.Administration.Notifications.Application.Notifications.Commands
 
 internal sealed class AcknowledgeNotificationCommandHandler(
     NotificationReachResolver reachResolver,
-    INotificationQueryRepository queryRepository,
-    INotificationRepository notifications,
-    INotificationsUnitOfWork unitOfWork,
+    INotificationReceiptWriter receipts,
     INotificationSignal signal,
     IUserContext userContext,
     IDateTimeProvider clock) : ICommandHandler<AcknowledgeNotificationCommand>
@@ -21,29 +18,13 @@ internal sealed class AcknowledgeNotificationCommandHandler(
 
         NotificationReach? reach = await reachResolver.ResolveAsync(cancellationToken);
 
-        if (reach is null)
+        // Out of reach, unknown, retracted, or not one the reader is asked to acknowledge (not important, or outside the
+        // banner reach): the same not-found, so the answer says nothing about a notification the reader cannot act on.
+        if (reach is null || !await receipts.AcknowledgeAsync(reach, request.Id.Value, clock.UtcNow, cancellationToken))
         {
             return Error.NotFound();
         }
 
-        IReadOnlyCollection<Guid> visible = await queryRepository.VisibleIdsAsync(reach, [request.Id.Value], cancellationToken);
-        Notification? notification = visible.Contains(request.Id.Value)
-            ? await notifications.GetWithReceiptsAsync(request.Id, cancellationToken)
-            : null;
-
-        if (notification is null)
-        {
-            return Error.NotFound();
-        }
-
-        ErrorOr<Success> result = notification.Acknowledge(userContext.Id, clock.UtcNow);
-
-        if (result.IsError)
-        {
-            return result;
-        }
-
-        await unitOfWork.SaveChangesAsync(cancellationToken);
         signal.Publish(userContext.Id);
 
         return Result.Success;

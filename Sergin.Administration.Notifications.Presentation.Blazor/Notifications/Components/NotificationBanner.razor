@@ -9,14 +9,14 @@
                 <MudText Typo="Typo.subtitle2">@item.Title</MudText>
                 @if (!string.IsNullOrWhiteSpace(item.Body))
                 {
-                    <MudText Typo="Typo.body2">@item.Body</MudText>
+                    <MudText Typo="Typo.body2" Style="white-space: pre-line;">@item.Body</MudText>
                 }
             </div>
-            @if (Links.Resolve(item) is { } href)
+            @if (Link is { } href)
             {
                 <MudButton Href="@href" Variant="Variant.Outlined" Color="Color.Inherit" Size="Size.Small">@Localizer.Text(CommonTexts.Open)</MudButton>
             }
-            <MudButton Variant="Variant.Outlined" Color="Color.Inherit" Size="Size.Small" OnClick="AcknowledgeAsync">@Localizer.Text(NotificationsUiTexts.Acknowledge)</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Inherit" Size="Size.Small" Disabled="@acknowledging" OnClick="AcknowledgeAsync">@Localizer.Text(NotificationsUiTexts.Acknowledge)</MudButton>
         </div>
     </MudAlert>
 }

@@ -156,7 +156,8 @@ public class Notification : AggregateRoot<NotificationId>
     }
 
     /// <summary>
-    /// Marks the notification read for <paramref name="user"/>. Idempotent: a second call keeps the first timestamp.
+    /// Marks the notification read for <paramref name="user"/>. The receipt commands write the same rule set-based
+    /// (<c>INotificationReceiptWriter</c>), so concurrent first writes cannot collide; this is the rule for a direct write. Idempotent: a second call keeps the first timestamp.
     /// Requires the notification loaded with its receipts (<c>INotificationRepository.GetWithReceiptsAsync</c>).
     /// </summary>
     public ErrorOr<Success> MarkRead(UserId user, DateTime now)

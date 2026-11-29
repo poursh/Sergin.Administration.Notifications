@@ -14,7 +14,7 @@
         </div>
         @if (!string.IsNullOrWhiteSpace(Item.Body))
         {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Item.Body</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="white-space: pre-line;">@Item.Body</MudText>
         }
         <MudText Typo="Typo.caption" Class="mud-text-secondary">@WhenText</MudText>
     </div>

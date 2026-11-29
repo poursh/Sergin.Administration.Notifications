@@ -16,8 +16,9 @@ namespace Sergin.Administration.Notifications.Presentation.Blazor.Notifications.
 /// prerendering or for an anonymous viewer, the first read comes after the first interactive render, the user's signal
 /// (and every audience one) reloads it at most once a second, a single-flight reload folds a burst into one more read,
 /// a poll every <see cref="NotificationOptions.SummaryPollInterval"/> catches what another process stored, and disposal
-/// unsubscribes and stops the poll. A failed read hides the component (it was logged); the poll keeps trying, since a
-/// hidden bell that never comes back would be worse than one more failed read a minute.
+/// unsubscribes and stops the poll. A failed read hides the component; the poll keeps trying, since a hidden bell that
+/// never comes back would be worse than one more failed read a minute. A run of failures logs its first and the recovery,
+/// not every tick.
 /// <para>
 /// The inbox belongs to the user, not to a scope, so none of these is keyed on the shell's scope version: a scope change
 /// does not rebuild them, and none of their reads depends on the current scope.
@@ -35,6 +36,8 @@ public abstract partial class NotificationLiveComponent : ComponentBase, IDispos
     private bool reloadPending;
     private long lastSignalReload;
     private bool signalReloadScheduled;
+    private bool failing;
+    private bool loadFailed;
 
     [Inject]
     protected ISerginDispatcher Dispatcher { get; set; } = default!;
@@ -78,6 +81,11 @@ public abstract partial class NotificationLiveComponent : ComponentBase, IDispos
     /// <summary>Hides the component after a failed read.</summary>
     protected abstract void Hide();
 
+    /// <summary>Runs once at start, before the component subscribes to the signal.</summary>
+    protected virtual void OnStarting()
+    {
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
@@ -98,6 +106,7 @@ public abstract partial class NotificationLiveComponent : ComponentBase, IDispos
 
         try
         {
+            OnStarting();
             subscription = Signal.Subscribe(User.Id, OnSignalAsync);
             StartPolling();
             await ReloadAsync();
@@ -179,15 +188,30 @@ public abstract partial class NotificationLiveComponent : ComponentBase, IDispos
     /// <summary>Logs a refused read and hides the component.</summary>
     protected void Refused(Error error)
     {
-        LogRefused(Logger, GetType().Name, error.Code, error.Description);
+        loadFailed = true;
+
+        if (!failing)
+        {
+            LogRefused(Logger, GetType().Name, error.Code, error.Description);
+        }
+
+        failing = true;
         FailIfLive();
     }
 
     private async Task LoadGuardedAsync()
     {
+        loadFailed = false;
+
         try
         {
             await LoadOnceAsync();
+
+            if (!loadFailed && failing)
+            {
+                failing = false;
+                LogRecovered(Logger, GetType().Name);
+            }
 
             if (!disposed)
             {
@@ -197,7 +221,12 @@ public abstract partial class NotificationLiveComponent : ComponentBase, IDispos
         catch (Exception exception)
         {
             // No token is in play, so a cancellation is a failure like any other (an interop or circuit timeout).
-            LogLoadThrew(Logger, GetType().Name, exception);
+            if (!failing)
+            {
+                LogLoadThrew(Logger, GetType().Name, exception);
+            }
+
+            failing = true;
             FailIfLive();
         }
     }
@@ -321,10 +350,13 @@ public abstract partial class NotificationLiveComponent : ComponentBase, IDispos
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{Component} could not read the user's notifications ({Code}: {Description}); it is hidden.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Component} could not read the user's notifications ({Code}: {Description}); it is hidden until a read succeeds (further failures are not logged).")]
     private static partial void LogRefused(ILogger logger, string component, string code, string description);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "{Component} failed to read the user's notifications; it is hidden.")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Component} reads the user's notifications again after failing; it is shown.")]
+    private static partial void LogRecovered(ILogger logger, string component);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "{Component} failed to read the user's notifications; it is hidden until a read succeeds (further failures are not logged).")]
     private static partial void LogLoadThrew(ILogger logger, string component, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "{Component} failed to start; it is hidden.")]

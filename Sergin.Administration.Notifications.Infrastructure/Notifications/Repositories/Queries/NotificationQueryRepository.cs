@@ -9,57 +9,16 @@ using Sergin.SharedKernel.Infrastracture.Data;
 namespace Sergin.Administration.Notifications.Infrastructure.Notifications.Repositories.Queries;
 
 /// <summary>
-/// The inbox reads. Every statement applies <see cref="VisibleSql"/>, spec section 5 in SQL, over the parameters
-/// <see cref="ParametersOf"/> builds from a <see cref="NotificationReach"/>; the reach arrives as arrays, so every
-/// statement is a constant. <c>nt.notification</c> is soft-deletable and raw SQL is not reached by EF's query filter, so
+/// The inbox reads. Every statement applies <see cref="NotificationVisibilitySql.Visible"/>, spec section 5 in SQL, over
+/// the parameters <see cref="NotificationVisibilitySql.ParametersOf"/> builds from a <see cref="NotificationReach"/>; the
+/// reach arrives as arrays, so every statement is a constant. <c>nt.notification</c> is soft-deletable and raw SQL is not reached by EF's query filter, so
 /// the predicate filters <c>deleted_at_utc IS NULL</c> itself, and the receipt join does the same for its table.
 /// </summary>
 internal sealed class NotificationQueryRepository(IDbConnectionFactory connectionFactory) : INotificationQueryRepository
 {
-    private const string ImportantValue = nameof(NotificationImportance.Important);
+    private const string VisibleSql = NotificationVisibilitySql.Visible;
 
-    private const string LiveSql = "n.deleted_at_utc IS NULL AND (n.expires_at_utc IS NULL OR n.expires_at_utc > now())";
-
-    // A permission grant e matches an audience A when it sits at or below A (e.path <@ A), or above A over its subtree,
-    // or exactly at A without it.
-    private const string PermissionReachedSql =
-        """
-        EXISTS (SELECT 1
-                FROM unnest(@PermissionNames::text[], @PermissionPaths::ltree[], @PermissionSubtrees::boolean[]) AS e(permission, path, include_subtree)
-                WHERE e.permission = n.required_permission
-                  AND (e.path <@ n.audience_scope_path
-                       OR (n.audience_scope_path <@ e.path AND (e.include_subtree OR n.audience_scope_path = e.path))))
-        """;
-
-    private const string PermissionAtOrBelowSql =
-        """
-        EXISTS (SELECT 1
-                FROM unnest(@PermissionNames::text[], @PermissionPaths::ltree[]) AS e(permission, path)
-                WHERE e.permission = n.required_permission AND e.path <@ n.audience_scope_path)
-        """;
-
-    // Liveness first: an audience is a candidate only when it is a live scope the reader reaches (granted at or above,
-    // the directory listing live scopes only) or an ancestor of a scope a grant sits on (granted below; an ancestor of a
-    // live scope is live). A deleted audience scope is neither, so it leaves every inbox. Then the permission, if any.
-    private const string VisibleSql =
-        $"""
-        {LiveSql}
-        AND (n.recipient_user_id = @UserId
-             OR (n.audience_scope_id IS NOT NULL
-                 AND (n.audience_scope_id = ANY(@LiveScopeIds) OR n.audience_scope_path @> @GrantPaths::ltree[])
-                 AND (n.required_permission IS NULL OR {PermissionReachedSql})))
-        """;
-
-    // The banner reach is narrower: one-user notifications always, an audience only for a grant at or below it.
-    private const string BannerReachSql =
-        $"""
-        (n.recipient_user_id = @UserId
-         OR (n.required_permission IS NULL AND n.audience_scope_path @> @GrantPaths::ltree[])
-         OR (n.required_permission IS NOT NULL AND {PermissionAtOrBelowSql}))
-        """;
-
-    private const string NeedsAcknowledgeSql =
-        $"n.importance = '{ImportantValue}' AND rc.acknowledged_at_utc IS NULL AND {BannerReachSql}";
+    private const string NeedsAcknowledgeSql = $"{NotificationVisibilitySql.Acknowledgeable} AND rc.acknowledged_at_utc IS NULL";
 
     private const string FromSql =
         """
@@ -91,7 +50,7 @@ internal sealed class NotificationQueryRepository(IDbConnectionFactory connectio
             $"""
             SELECT DISTINCT n.required_permission
             FROM nt.notification n
-            WHERE n.required_permission IS NOT NULL AND {LiveSql};
+            WHERE n.required_permission IS NOT NULL AND {NotificationVisibilitySql.Live};
             """;
 
         return [.. await connection.QueryAsync<string>(query)];
@@ -117,7 +76,7 @@ internal sealed class NotificationQueryRepository(IDbConnectionFactory connectio
             LIMIT @PageSize OFFSET @Offset;
             """;
 
-        DynamicParameters parameters = ParametersOf(reach);
+        DynamicParameters parameters = NotificationVisibilitySql.ParametersOf(reach);
         parameters.Add("UnreadOnly", unreadOnly);
         parameters.Add("Kind", kind);
         parameters.Add("PageSize", paggination.Size.Value);
@@ -148,48 +107,12 @@ internal sealed class NotificationQueryRepository(IDbConnectionFactory connectio
             LIMIT 1;
             """;
 
-        using GridReader result = await connection.QueryMultipleAsync(queries, ParametersOf(reach));
+        using GridReader result = await connection.QueryMultipleAsync(queries, NotificationVisibilitySql.ParametersOf(reach));
 
         int unread = await result.ReadSingleAsync<int>();
         NotificationRow? banner = await result.ReadSingleOrDefaultAsync<NotificationRow>();
 
         return new StoredSummary(unread, banner?.ToStored());
-    }
-
-    public async Task<IReadOnlyCollection<Guid>> VisibleIdsAsync(
-        NotificationReach reach, IReadOnlyCollection<Guid>? ids, CancellationToken cancellationToken = default)
-    {
-        using DbConnection connection = await connectionFactory.CreateConnectionAsync();
-
-        const string query =
-            $"""
-            SELECT n.id
-            FROM nt.notification n
-            WHERE {VisibleSql} AND (@AllIds OR n.id = ANY(@Ids));
-            """;
-
-        DynamicParameters parameters = ParametersOf(reach);
-        parameters.Add("AllIds", ids is null);
-        parameters.Add("Ids", ids?.ToArray() ?? []);
-
-        return [.. await connection.QueryAsync<Guid>(query, parameters)];
-    }
-
-    private static DynamicParameters ParametersOf(NotificationReach reach)
-    {
-        ArgumentNullException.ThrowIfNull(reach);
-
-        DynamicParameters parameters = new();
-        parameters.Add("UserId", reach.UserId);
-        parameters.Add("LiveScopeIds", reach.LiveScopeIds.ToArray());
-        parameters.Add("GrantPaths", reach.GrantPaths.ToArray());
-
-        // Parallel arrays, one element per grant of a narrowing permission, unnested side by side in the SQL.
-        parameters.Add("PermissionNames", reach.Permissions.Select(entry => entry.Permission).ToArray());
-        parameters.Add("PermissionPaths", reach.Permissions.Select(entry => entry.Path).ToArray());
-        parameters.Add("PermissionSubtrees", reach.Permissions.Select(entry => entry.IncludeSubtree).ToArray());
-
-        return parameters;
     }
 
     // Bound by Dapper through its constructor, so the parameter names match the column aliases.

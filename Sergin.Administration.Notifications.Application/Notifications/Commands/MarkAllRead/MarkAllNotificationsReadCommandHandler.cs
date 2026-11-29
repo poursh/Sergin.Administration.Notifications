@@ -1,5 +1,4 @@
 using Sergin.Administration.Notifications.Application.Contracts.Notifications.Commands.MarkAllRead;
-using Sergin.Administration.Notifications.Domain.Notifications;
 using Sergin.SharedKernel.Application.Commands;
 using Sergin.SharedKernel.Application.Securities.Users;
 using Sergin.SharedKernel.Application.Times;
@@ -8,9 +7,7 @@ namespace Sergin.Administration.Notifications.Application.Notifications.Commands
 
 internal sealed class MarkAllNotificationsReadCommandHandler(
     NotificationReachResolver reachResolver,
-    INotificationQueryRepository queryRepository,
-    INotificationRepository notifications,
-    INotificationsUnitOfWork unitOfWork,
+    INotificationReceiptWriter receipts,
     INotificationSignal signal,
     IUserContext userContext,
     IDateTimeProvider clock) : ICommandHandler<MarkAllNotificationsReadCommand>
@@ -25,14 +22,7 @@ internal sealed class MarkAllNotificationsReadCommandHandler(
             return Result.Success;
         }
 
-        DateTime now = clock.UtcNow;
-
-        foreach (Guid id in await queryRepository.VisibleIdsAsync(reach, null, cancellationToken))
-        {
-            (await notifications.GetWithReceiptsAsync(new NotificationId(id), cancellationToken))?.MarkRead(userContext.Id, now);
-        }
-
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await receipts.MarkReadAsync(reach, null, clock.UtcNow, cancellationToken);
         signal.Publish(userContext.Id);
 
         return Result.Success;

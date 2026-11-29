@@ -13,7 +13,7 @@ internal sealed partial class NotificationSignal : INotificationSignal
     public NotificationSignal(ILogger<NotificationSignal> logger)
     {
         this.logger = logger;
-        subscriptions = new InProcessSubscriptions<bool>(LogHandlerFaulted);
+        subscriptions = new InProcessSubscriptions<bool>((exception, _) => LogHandlerFaulted(exception));
     }
 
     public void Publish(UserId user)

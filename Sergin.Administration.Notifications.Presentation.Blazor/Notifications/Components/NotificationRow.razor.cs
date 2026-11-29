@@ -11,6 +11,10 @@ public sealed partial class NotificationRow
     [Parameter, EditorRequired]
     public InboxItem Item { get; set; } = default!;
 
+    /// <summary>Whether the reader may open the Task runs page; a link to it is dropped otherwise.</summary>
+    [Parameter]
+    public bool CanOpenTaskRuns { get; set; }
+
     [Parameter]
     public TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
 
@@ -30,7 +34,7 @@ public sealed partial class NotificationRow
     [Inject]
     private NotificationLinkResolver Links { get; set; } = default!;
 
-    private string? Link => Links.Resolve(Item);
+    private string? Link => Links.Resolve(Item, CanOpenTaskRuns);
 
     private string UnreadLabel => Localizer.Text(NotificationsUiTexts.Unread);
 

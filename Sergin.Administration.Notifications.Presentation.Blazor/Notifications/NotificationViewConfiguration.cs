@@ -29,8 +29,11 @@ internal sealed class NotificationViewConfiguration : IAggregateViewConfiguratio
             .ConfirmDelete(NotificationsUiTexts.RetractTitle, NotificationsUiTexts.RetractConfirm);
 
         view.Detail<MessageQueryResponse>(detail =>
+        {
             detail.Title(x => x.Title)
-                .Field(x => x.ScopeDeleted).BoolTexts(NotificationsUiTexts.ScopeDeleted, NotificationsUiTexts.ScopeLive));
+                .Field(x => x.ScopeDeleted).BoolTexts(NotificationsUiTexts.ScopeDeleted, NotificationsUiTexts.ScopeLive);
+            detail.Field(x => x.Body).Component<MessageBodyValue>();
+        });
         view.List<GetMessageListItem>(list =>
             list.Title(x => x.Title)
                 .SearchPlaceholder(NotificationsUiTexts.MessagesSearchPlaceholder)

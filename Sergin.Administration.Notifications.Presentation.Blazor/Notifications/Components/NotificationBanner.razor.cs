@@ -9,12 +9,15 @@ namespace Sergin.Administration.Notifications.Presentation.Blazor.Notifications.
 
 /// <summary>
 /// The banner above every page: the oldest important notification the user is in the banner reach of and has not
-/// acknowledged, with Acknowledge. Acknowledging reads the summary again, which brings the next one. Loading, signal,
+/// acknowledged, with Acknowledge (disabled while it is sent). Acknowledging reads the summary again, which brings the
+/// next one. The summary is the circuit's <see cref="NotificationSummarySource"/>, shared with the bell; loading, signal,
 /// poll and failure handling are <see cref="NotificationLiveComponent"/>'s.
 /// </summary>
 public sealed partial class NotificationBanner
 {
     private InboxItem? banner;
+    private bool acknowledging;
+    private bool canOpenTaskRuns;
 
     [Inject]
     private IStringLocalizer Localizer { get; set; } = default!;
@@ -25,9 +28,16 @@ public sealed partial class NotificationBanner
     [Inject]
     private IUiErrorPresenter ErrorPresenter { get; set; } = default!;
 
+    [Inject]
+    private NotificationSummarySource Summary { get; set; } = default!;
+
+    private string? Link => banner is { } item ? Links.Resolve(item, canOpenTaskRuns) : null;
+
+    protected override void OnStarting() => Summary.Listen();
+
     protected override async Task LoadOnceAsync()
     {
-        ErrorOr<NotificationSummary> summary = await Dispatcher.SendAsync(new GetMyNotificationSummaryQuery());
+        ErrorOr<NotificationSummary> summary = await Summary.GetAsync();
 
         if (summary.IsError)
         {
@@ -36,16 +46,19 @@ public sealed partial class NotificationBanner
         }
 
         banner = summary.Value.Banner;
+        canOpenTaskRuns = Summary.CanOpenTaskRuns;
     }
 
     protected override void Hide() => banner = null;
 
     internal async Task AcknowledgeAsync()
     {
-        if (banner is not { } item)
+        if (banner is not { } item || acknowledging)
         {
             return;
         }
+
+        acknowledging = true;
 
         try
         {
@@ -61,7 +74,12 @@ public sealed partial class NotificationBanner
             // A click handler: anything escaping here would fault the circuit.
             ErrorPresenter.Notify(Error.Unexpected());
         }
+        finally
+        {
+            acknowledging = false;
+        }
 
+        Summary.Invalidate();
         await ReloadAsync();
     }
 }

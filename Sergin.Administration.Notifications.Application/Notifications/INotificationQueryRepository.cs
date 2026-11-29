@@ -18,13 +18,6 @@ public interface INotificationQueryRepository
 
     /// <summary>The unread count and the oldest notification asking the reader to acknowledge it, in one round trip.</summary>
     Task<StoredSummary> GetSummaryAsync(NotificationReach reach, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Which of <paramref name="ids"/> <paramref name="reach"/> sees, or every id it sees when <paramref name="ids"/> is
-    /// null: the inbox's own predicate, for a write that must act only on visible notifications.
-    /// </summary>
-    Task<IReadOnlyCollection<Guid>> VisibleIdsAsync(
-        NotificationReach reach, IReadOnlyCollection<Guid>? ids, CancellationToken cancellationToken = default);
 }
 
 /// <summary>A visible notification as stored, before rendering, with the reader's own state on it.</summary>

@@ -1,5 +1,4 @@
 using Sergin.Administration.Notifications.Application.Contracts.Notifications.Commands.MarkRead;
-using Sergin.Administration.Notifications.Domain.Notifications;
 using Sergin.SharedKernel.Application.Commands;
 using Sergin.SharedKernel.Application.Securities.Users;
 using Sergin.SharedKernel.Application.Times;
@@ -8,9 +7,7 @@ namespace Sergin.Administration.Notifications.Application.Notifications.Commands
 
 internal sealed class MarkNotificationsReadCommandHandler(
     NotificationReachResolver reachResolver,
-    INotificationQueryRepository queryRepository,
-    INotificationRepository notifications,
-    INotificationsUnitOfWork unitOfWork,
+    INotificationReceiptWriter receipts,
     INotificationSignal signal,
     IUserContext userContext,
     IDateTimeProvider clock) : ICommandHandler<MarkNotificationsReadCommand>
@@ -27,29 +24,13 @@ internal sealed class MarkNotificationsReadCommandHandler(
         }
 
         Guid[] ids = [.. request.Ids.Select(id => id.Value).Distinct()];
-        IReadOnlyCollection<Guid> visible = await queryRepository.VisibleIdsAsync(reach, ids, cancellationToken);
 
-        // One id out of reach refuses the whole command, so a page never half-applies.
-        if (ids.Any(id => !visible.Contains(id)))
+        // One id out of reach refuses the whole command, so a page never half-applies: the writer then writes nothing.
+        if (await receipts.MarkReadAsync(reach, ids, clock.UtcNow, cancellationToken) != ids.Length)
         {
             return Error.NotFound();
         }
 
-        DateTime now = clock.UtcNow;
-
-        foreach (Guid id in ids)
-        {
-            Notification? notification = await notifications.GetWithReceiptsAsync(new NotificationId(id), cancellationToken);
-
-            if (notification is null)
-            {
-                return Error.NotFound();
-            }
-
-            notification.MarkRead(userContext.Id, now);
-        }
-
-        await unitOfWork.SaveChangesAsync(cancellationToken);
         signal.Publish(userContext.Id);
 
         return Result.Success;

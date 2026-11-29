@@ -35,7 +35,7 @@ else if (loaded)
     <MudPaper Outlined="true" Class="px-3">
         @foreach (InboxItem item in items)
         {
-            <NotificationRow Item="item" Zone="zone" OnOpen="OpenItemAsync" OnAcknowledge="AcknowledgeAsync" />
+            <NotificationRow Item="item" Zone="zone" CanOpenTaskRuns="canOpenTaskRuns" OnOpen="OpenItemAsync" OnAcknowledge="AcknowledgeAsync" />
         }
     </MudPaper>
 

@@ -5,7 +5,9 @@ using Sergin.Administration.Notifications.Application.Contracts.Notifications.Co
 using Sergin.Administration.Notifications.Application.Contracts.Notifications.Commands.MarkRead;
 using Sergin.Administration.Notifications.Domain.Notifications;
 using Sergin.SharedKernel.Application.Commands.Queries;
+using Sergin.Administration.Notifications.Presentation.Blazor.Notifications.Components;
 using Sergin.SharedKernel.Application.Notifications;
+using Sergin.SharedKernel.Application.Securities.Authorization;
 using Sergin.SharedKernel.Presentation.Blazor.Errors;
 using Sergin.SharedKernel.Presentation.Errors;
 
@@ -28,6 +30,7 @@ public sealed partial class InboxPage
     private TimeZoneInfo zone = TimeZoneInfo.Utc;
     private SerginProblem? problem;
     private bool loaded;
+    private bool canOpenTaskRuns;
 
     [Inject]
     private IStringLocalizer Localizer { get; set; } = default!;
@@ -37,6 +40,12 @@ public sealed partial class InboxPage
 
     [Inject]
     private IUiErrorPresenter ErrorPresenter { get; set; } = default!;
+
+    [Inject]
+    private IScopeAuthorization ScopeAuthorization { get; set; } = default!;
+
+    [Inject]
+    private NotificationSummarySource Summary { get; set; } = default!;
 
     private static IReadOnlyList<SerginBreadcrumb> Trail => [SerginBreadcrumb.Of(NotificationsNavigation.Inbox)];
 
@@ -77,6 +86,7 @@ public sealed partial class InboxPage
             return;
         }
 
+        canOpenTaskRuns = await NotificationLinkResolver.CanOpenTaskRunsAsync(ScopeAuthorization);
         problem = null;
         items = [.. page.Value.Data];
         Total = page.Value.Total;
@@ -144,6 +154,8 @@ public sealed partial class InboxPage
             ErrorPresenter.Notify(Error.Unexpected());
         }
 
+        // The bell and the banner read the summary again on their next reload, not the one they just shared.
+        Summary.Invalidate();
         await ReloadAsync();
     }
 }

@@ -15,7 +15,8 @@ namespace Sergin.Administration.Notifications.Presentation.Blazor.Notifications.
 /// <summary>
 /// The app bar's bell: the unread count as a badge, and a modal panel of the latest notifications (read on open and
 /// again whenever the signal or the poll reloads while it is open) with Mark all read and Open inbox. Loading, signal,
-/// poll and failure handling are <see cref="NotificationLiveComponent"/>'s.
+/// poll and failure handling are <see cref="NotificationLiveComponent"/>'s; the summary is the circuit's
+/// <see cref="NotificationSummarySource"/>, shared with the banner.
 /// </summary>
 public sealed partial class NotificationBell
 {
@@ -34,6 +35,7 @@ public sealed partial class NotificationBell
     private TimeZoneInfo zone = TimeZoneInfo.Utc;
     private bool loaded;
     private bool open;
+    private bool canOpenTaskRuns;
 
     [Inject]
     private IStringLocalizer Localizer { get; set; } = default!;
@@ -46,6 +48,9 @@ public sealed partial class NotificationBell
 
     [Inject]
     private IUiErrorPresenter ErrorPresenter { get; set; } = default!;
+
+    [Inject]
+    private NotificationSummarySource Summary { get; set; } = default!;
 
     private bool Visible => loaded && !IsAnonymous;
 
@@ -62,7 +67,7 @@ public sealed partial class NotificationBell
             zone = await ReadTimeZoneAsync();
         }
 
-        ErrorOr<NotificationSummary> summary = await Dispatcher.SendAsync(new GetMyNotificationSummaryQuery());
+        ErrorOr<NotificationSummary> summary = await Summary.GetAsync();
 
         if (summary.IsError)
         {
@@ -85,8 +90,11 @@ public sealed partial class NotificationBell
         }
 
         Unread = summary.Value.UnreadCount;
+        canOpenTaskRuns = Summary.CanOpenTaskRuns;
         loaded = true;
     }
+
+    protected override void OnStarting() => Summary.Listen();
 
     protected override void Hide()
     {
@@ -150,6 +158,7 @@ public sealed partial class NotificationBell
             ErrorPresenter.Notify(Error.Unexpected());
         }
 
+        Summary.Invalidate();
         await ReloadAsync();
     }
 }

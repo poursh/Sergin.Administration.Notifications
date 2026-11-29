@@ -24,7 +24,7 @@ public static class NotificationsNavigation
         NotificationsUiTexts.MessagesTitle,
         "/nt/messages",
         Icons.Material.Filled.Campaign,
-        Order: 500,
+        Order: 510,
         RequiredPermission: MessagePermissions.Read);
 
     public static IReadOnlyCollection<SerginNavItem> Items { get; } = [Inbox, Messages];
