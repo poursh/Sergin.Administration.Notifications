@@ -10,8 +10,8 @@ namespace Sergin.Administration.Notifications.Presentation.Blazor.Notifications.
 /// <summary>
 /// The banner above every page: the oldest important notification the user is in the banner reach of and has not
 /// acknowledged, with Acknowledge (disabled while it is sent). Acknowledging reads the summary again, which brings the
-/// next one. The summary is the circuit's <see cref="NotificationSummarySource"/>, shared with the bell; loading, signal,
-/// poll and failure handling are <see cref="NotificationLiveComponent"/>'s.
+/// next one. The summary is the circuit's <see cref="NotificationSummarySource"/>, shared with the app bar panel's inbox
+/// section; loading, signal, poll and failure handling are <see cref="NotificationLiveComponent"/>'s.
 /// </summary>
 public sealed partial class NotificationBanner
 {

@@ -7,15 +7,16 @@ using Sergin.SharedKernel.Application.Commands.Queries;
 using Sergin.SharedKernel.Application.Notifications;
 using Sergin.SharedKernel.Application.Securities.Authorization;
 using Sergin.SharedKernel.Presentation.Blazor.Errors;
+using Sergin.SharedKernel.Presentation.Blazor.Layout;
 using Sergin.SharedKernel.Presentation.Errors;
 
 namespace Sergin.Administration.Notifications.Presentation.Blazor.Notifications.Components;
 
 /// <summary>
-/// The user's whole inbox, inside the bell's modal (there is no inbox page): paged, newest first, filtered by unread and
-/// by kind. Opening a notification reads it, follows its link and closes the modal (<see cref="OnOpened"/>). It reloads on
-/// the user's signal and on the poll, so Mark all read in the modal's actions shows here at once; the loading is
-/// <see cref="NotificationLiveComponent"/>'s.
+/// The user's whole inbox, the inbox section's body in the app bar panel's modal (there is no inbox page): paged, newest
+/// first, filtered by unread and by kind. Opening a notification reads it, follows its link and closes the panel (through
+/// the cascaded <see cref="Panel"/>, and tells <see cref="OnOpened"/>). It reloads on the user's signal and on the poll,
+/// so Mark all read in the section's actions shows here at once; the loading is <see cref="NotificationLiveComponent"/>'s.
 /// </summary>
 public sealed partial class NotificationInbox
 {
@@ -46,9 +47,13 @@ public sealed partial class NotificationInbox
     [Inject]
     private NotificationSummarySource Summary { get; set; } = default!;
 
-    /// <summary>The reader opened a notification; the bell closes its modal.</summary>
+    /// <summary>The reader opened a notification, for a host other than the app bar panel.</summary>
     [Parameter]
     public EventCallback OnOpened { get; set; }
+
+    /// <summary>The section context the app bar panel cascades; null outside the panel.</summary>
+    [CascadingParameter]
+    public SerginAppBarPanelSectionContext? Panel { get; set; }
 
     private int PageCount => Math.Max(1, (int)Math.Ceiling(Total / (double)PageSize));
 
@@ -128,6 +133,7 @@ public sealed partial class NotificationInbox
     internal async Task OpenItemAsync(InboxItem item)
     {
         await OnOpened.InvokeAsync();
+        await (Panel?.CloseAsync() ?? Task.CompletedTask);
 
         if (!item.IsRead)
         {
@@ -155,7 +161,7 @@ public sealed partial class NotificationInbox
             ErrorPresenter.Notify(Error.Unexpected());
         }
 
-        // The bell and the banner read the summary again on their next reload, not the one they just shared.
+        // The panel's watcher and the banner read the summary again on their next reload, not the one they just shared.
         Summary.Invalidate();
         await ReloadAsync();
     }

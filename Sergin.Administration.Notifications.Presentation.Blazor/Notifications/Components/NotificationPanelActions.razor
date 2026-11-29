@@ -1,0 +1,3 @@
+@* The inbox section's actions in the app bar panel's modal: Mark all read, disabled while nothing is unread. *@
+@inherits NotificationLiveComponent
+<MudButton Variant="Variant.Text" Disabled="@(Unread == 0)" OnClick="MarkAllReadAsync">@Localizer.Text(NotificationsUiTexts.MarkAllRead)</MudButton>

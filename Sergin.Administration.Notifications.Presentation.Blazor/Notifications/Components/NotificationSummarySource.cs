@@ -7,9 +7,9 @@ using Sergin.SharedKernel.Application.Securities.Users;
 namespace Sergin.Administration.Notifications.Presentation.Blazor.Notifications.Components;
 
 /// <summary>
-/// The reader's notification summary, one per circuit (scoped), which the bell and the banner both render: they poll and
+/// The reader's notification summary, one per circuit (scoped), which the app bar panel's inbox section (its watcher and actions) and the banner all render: they poll and
 /// hear the signal on their own, but a reload arriving while a load is out joins it, and one arriving within
-/// <see cref="FreshFor"/> of the last load reuses its answer, so a tick or a signal costs one read for both. A change
+/// <see cref="FreshFor"/> of the last load reuses its answer, so a tick or a signal costs one read for all. A change
 /// makes the next reload read again: the source hears the user's signal itself (subscribed by <see cref="Listen"/> before
 /// either component, so it is told first), and a component that wrote calls <see cref="Invalidate"/>. Every call but the
 /// signal's comes from the circuit's synchronization context, so only the generation needs to be thread-safe. It also
