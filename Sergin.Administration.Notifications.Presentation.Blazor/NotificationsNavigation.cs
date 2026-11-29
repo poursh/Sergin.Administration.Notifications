@@ -7,17 +7,12 @@ namespace Sergin.Administration.Notifications.Presentation.Blazor;
 
 /// <summary>
 /// The module's drawer entries, in the shared Administration group. Each entry is also named individually, so a
-/// breadcrumb step reads the same label and href as the drawer.
+/// breadcrumb step reads the same label and href as the drawer. A user's own notifications have no entry: the inbox is
+/// the app bar bell's modal, so a reader with no administrator permission sees nothing of this module in the drawer.
 /// </summary>
 public static class NotificationsNavigation
 {
     public static SerginNavGroup Group => SerginNavGroups.Administration;
-
-    public static SerginNavItem Inbox { get; } = new(
-        NotificationsUiTexts.InboxTitle,
-        "/nt/inbox",
-        Icons.Material.Filled.Notifications,
-        Order: 500);
 
     /// <summary>The administrator's sent messages, for a holder of the Read permission.</summary>
     public static SerginNavItem Messages { get; } = new(
@@ -27,5 +22,5 @@ public static class NotificationsNavigation
         Order: 510,
         RequiredPermission: MessagePermissions.Read);
 
-    public static IReadOnlyCollection<SerginNavItem> Items { get; } = [Inbox, Messages];
+    public static IReadOnlyCollection<SerginNavItem> Items { get; } = [Messages];
 }

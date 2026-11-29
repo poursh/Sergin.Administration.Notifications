@@ -1,7 +1,7 @@
 namespace Sergin.Administration.Notifications.Presentation.Blazor;
 
 /// <summary>
-/// The module's texts only the UI shows: its caption inside the shared Administration drawer group, the inbox page, and
+/// The module's texts only the UI shows: its caption inside the shared Administration drawer group, the bell's inbox, and
 /// the administrator Messages pages (under <c>notifications.messages.*</c>). The message fields are
 /// <c>NotificationTexts</c>, in the Configurations project.
 /// </summary>
@@ -15,8 +15,6 @@ public static class NotificationsUiTexts
 
     public static readonly TextDefinition MenuTitle = Category.Text("MenuTitle", "Notifications");
 
-    public static readonly TextDefinition InboxTitle = Category.Text("InboxTitle", "Inbox");
-
     public static readonly TextDefinition InboxEmpty = Category.Text("InboxEmpty", "You have no notifications.");
 
     public static readonly TextDefinition BellTitle = bell.Text("Title", "Notifications");
@@ -25,8 +23,6 @@ public static class NotificationsUiTexts
         "Label", "Notifications, {Count} unread", "{Count} is how many notifications the reader has not read, in the reader's digits.");
 
     public static readonly TextDefinition MarkAllRead = bell.Text("MarkAllRead", "Mark all read");
-
-    public static readonly TextDefinition OpenInbox = bell.Text("OpenInbox", "Open inbox");
 
     public static readonly TextDefinition Acknowledge = bell.Text("Acknowledge", "Acknowledge");
 

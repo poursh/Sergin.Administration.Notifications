@@ -12,7 +12,7 @@ using Sergin.SharedKernel.Presentation.Blazor.TimeZones;
 namespace Sergin.Administration.Notifications.Presentation.Blazor.Notifications.Components;
 
 /// <summary>
-/// What the bell, the banner and the inbox page share, copied from the activity indicator: nothing is read while
+/// What the bell and the banner share, copied from the activity indicator: nothing is read while
 /// prerendering or for an anonymous viewer, the first read comes after the first interactive render, the user's signal
 /// (and every audience one) reloads it at most once a second, a single-flight reload folds a burst into one more read,
 /// a poll every <see cref="NotificationOptions.SummaryPollInterval"/> catches what another process stored, and disposal

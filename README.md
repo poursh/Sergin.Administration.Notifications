@@ -19,7 +19,7 @@ Sergin is a .NET 10 modular monolith. Its host, [Sergin.MeterMinder](https://git
 
 ## Status
 
-A scaffold: the module shell, its `NotificationsDbContext` with the outbox and inbox tables, and a placeholder `/nt/inbox` page. Features arrive in later slices.
+The notification center: the app bar bell (its modal is the user's inbox), the Important banner, and the administrator Messages pages at `/nt/messages`. See `.claude/CLAUDE.md`.
 
 ## Projects
 

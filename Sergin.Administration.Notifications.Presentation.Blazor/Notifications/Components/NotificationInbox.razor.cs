@@ -1,26 +1,25 @@
 using Microsoft.AspNetCore.Components;
 using Sergin.Administration.Notifications.Application.Contracts.Notifications.Commands.Acknowledge;
 using Sergin.Administration.Notifications.Application.Contracts.Notifications.Commands.GetMine;
-using Sergin.Administration.Notifications.Application.Contracts.Notifications.Commands.MarkAllRead;
 using Sergin.Administration.Notifications.Application.Contracts.Notifications.Commands.MarkRead;
 using Sergin.Administration.Notifications.Domain.Notifications;
 using Sergin.SharedKernel.Application.Commands.Queries;
-using Sergin.Administration.Notifications.Presentation.Blazor.Notifications.Components;
 using Sergin.SharedKernel.Application.Notifications;
 using Sergin.SharedKernel.Application.Securities.Authorization;
 using Sergin.SharedKernel.Presentation.Blazor.Errors;
 using Sergin.SharedKernel.Presentation.Errors;
 
-namespace Sergin.Administration.Notifications.Presentation.Blazor.Inbox.Pages;
+namespace Sergin.Administration.Notifications.Presentation.Blazor.Notifications.Components;
 
 /// <summary>
-/// The user's whole inbox: paged, newest first, filtered by unread and by kind. Opening a notification reads it and
-/// follows its link. It reloads on the user's signal and on the poll like the bell does, so reading one in the bell
-/// shows here at once; the loading is <see cref="Notifications.Components.NotificationLiveComponent"/>'s.
+/// The user's whole inbox, inside the bell's modal (there is no inbox page): paged, newest first, filtered by unread and
+/// by kind. Opening a notification reads it, follows its link and closes the modal (<see cref="OnOpened"/>). It reloads on
+/// the user's signal and on the poll, so Mark all read in the modal's actions shows here at once; the loading is
+/// <see cref="NotificationLiveComponent"/>'s.
 /// </summary>
-public sealed partial class InboxPage
+public sealed partial class NotificationInbox
 {
-    private const int PageSize = 20;
+    private const int PageSize = 10;
 
     private IReadOnlyList<InboxItem> items = [];
     private int Total { get; set; }
@@ -47,7 +46,9 @@ public sealed partial class InboxPage
     [Inject]
     private NotificationSummarySource Summary { get; set; } = default!;
 
-    private static IReadOnlyList<SerginBreadcrumb> Trail => [SerginBreadcrumb.Of(NotificationsNavigation.Inbox)];
+    /// <summary>The reader opened a notification; the bell closes its modal.</summary>
+    [Parameter]
+    public EventCallback OnOpened { get; set; }
 
     private int PageCount => Math.Max(1, (int)Math.Ceiling(Total / (double)PageSize));
 
@@ -126,6 +127,8 @@ public sealed partial class InboxPage
     // The link, if any, is followed by the anchor the row rendered; opening only has to read the notification.
     internal async Task OpenItemAsync(InboxItem item)
     {
+        await OnOpened.InvokeAsync();
+
         if (!item.IsRead)
         {
             await SendAsync(new MarkNotificationsReadCommand([new NotificationId(item.Id)]));
@@ -133,8 +136,6 @@ public sealed partial class InboxPage
     }
 
     internal Task AcknowledgeAsync(InboxItem item) => SendAsync(new AcknowledgeNotificationCommand(new NotificationId(item.Id)));
-
-    internal Task MarkAllReadAsync() => SendAsync(new MarkAllNotificationsReadCommand());
 
     // A write notifies a refusal and then reads again whatever the answer.
     private async Task SendAsync(IRequest<ErrorOr<Success>> command)

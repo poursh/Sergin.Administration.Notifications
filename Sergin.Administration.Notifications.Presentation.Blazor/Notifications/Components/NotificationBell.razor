@@ -1,6 +1,6 @@
-@* The signed-in user's notifications, in the app bar: a bell whose badge counts the unread ones, opening a panel of the
-   latest. Nothing renders until the first read succeeds, which is after the first interactive render, so the prerender
-   carries none of it. *@
+@* The signed-in user's notifications, in the app bar: a bell whose badge counts the unread ones, opening the inbox
+   (NotificationInbox) as a modal. Nothing renders until the first read succeeds, which is after the first interactive
+   render, so the prerender carries none of it. *@
 @inherits NotificationLiveComponent
 @if (Visible)
 {
@@ -11,7 +11,7 @@
     <div class="sergin-notification-bell d-flex align-center">
         <MudBadge Content="@UnreadText" Visible="@(Unread > 0)" Color="Color.Secondary" Overlap="true" Origin="Origin.TopRight">
             <MudIconButton Icon="@Icons.Material.Filled.Notifications" Color="Color.Inherit" title="@BellLabel" aria-label="@BellLabel"
-                           aria-haspopup="dialog" aria-expanded="@(open ? "true" : "false")" OnClick="ToggleAsync" />
+                           aria-haspopup="dialog" aria-expanded="@(open ? "true" : "false")" OnClick="Toggle" />
         </MudBadge>
         <MudDialog @bind-Visible="open" Options="dialogOptions" Class="sergin-notification-dialog" ContentClass="sergin-notification-content">
             <TitleContent>
@@ -21,18 +21,10 @@
                 </div>
             </TitleContent>
             <DialogContent>
-                @if (items.Count == 0)
-                {
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@Localizer.Text(NotificationsUiTexts.InboxEmpty)</MudText>
-                }
-                @foreach (InboxItem item in items)
-                {
-                    <NotificationRow Item="item" Zone="zone" CanOpenTaskRuns="canOpenTaskRuns" OnOpen="OpenItemAsync" OnAcknowledge="AcknowledgeAsync" />
-                }
+                <NotificationInbox OnOpened="Close" />
             </DialogContent>
             <DialogActions>
                 <MudButton Variant="Variant.Text" Disabled="@(Unread == 0)" OnClick="MarkAllReadAsync">@Localizer.Text(NotificationsUiTexts.MarkAllRead)</MudButton>
-                <MudButton Variant="Variant.Text" OnClick="OpenInboxAsync">@Localizer.Text(NotificationsUiTexts.OpenInbox)</MudButton>
                 <MudButton OnClick="Close">@Localizer.Text(CommonTexts.Close)</MudButton>
             </DialogActions>
         </MudDialog>

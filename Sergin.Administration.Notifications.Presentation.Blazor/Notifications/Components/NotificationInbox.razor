@@ -1,0 +1,40 @@
+@* The user's inbox, as the bell's modal shows it: filtered by unread and by kind, paged, newest first. It loads when the
+   modal opens it and reloads on the user's signal and the poll while the modal stays open. *@
+@inherits NotificationLiveComponent
+
+@if (problem is not null)
+{
+    <SerginProblemPanel Problem="problem" />
+}
+else if (loaded)
+{
+    <div class="sergin-notification-inbox">
+        <div class="d-flex align-center gap-4 flex-wrap mb-2">
+            <MudSwitch T="bool" Value="unreadOnly" ValueChanged="UnreadOnlyChangedAsync" Color="Color.Primary"
+                       Label="@Localizer.Text(NotificationsUiTexts.FilterUnreadOnly)" />
+            <MudSelect T="string" Value="kind" ValueChanged="KindChangedAsync" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                       Label="@Localizer.Text(NotificationsUiTexts.FilterKind)" Style="max-width: 16rem;">
+                <MudSelectItem T="string" Value="@string.Empty">@Localizer.Text(NotificationsUiTexts.FilterAllKinds)</MudSelectItem>
+                @foreach ((string name, string label) in Kinds)
+                {
+                    <MudSelectItem T="string" Value="@name">@label</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+
+        @if (items.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Localizer.Text(NotificationsUiTexts.InboxEmpty)</MudText>
+        }
+
+        @foreach (InboxItem item in items)
+        {
+            <NotificationRow Item="item" Zone="zone" CanOpenTaskRuns="canOpenTaskRuns" OnOpen="OpenItemAsync" OnAcknowledge="AcknowledgeAsync" />
+        }
+
+        @if (PageCount > 1)
+        {
+            <MudPagination Count="PageCount" Selected="PageIndex" SelectedChanged="PageChangedAsync" Size="Size.Small" Class="mt-2 d-flex justify-center" />
+        }
+    </div>
+}
