@@ -9,7 +9,7 @@
         .sergin-notification-row + .sergin-notification-row { border-top: 1px solid var(--mud-palette-lines-default); }
     </style>
     <div class="sergin-notification-bell d-flex align-center">
-        <MudBadge Content="@UnreadText" Visible="@(Unread > 0)" Color="Color.Secondary" Overlap="true" Origin="Origin.TopRight">
+        <MudBadge Content="@UnreadText" Visible="@(Unread > 0)" Color="Color.Secondary" Dot="true" Overlap="true" Origin="Origin.TopRight">
             <MudIconButton Icon="@Icons.Material.Filled.Notifications" Color="Color.Inherit" title="@BellLabel" aria-label="@BellLabel"
                            aria-haspopup="dialog" aria-expanded="@(open ? "true" : "false")" OnClick="Toggle" />
         </MudBadge>
