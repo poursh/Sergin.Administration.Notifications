@@ -198,16 +198,16 @@ public class Notification : AggregateRoot<NotificationId>
     }
 }
 
-public sealed record NotificationId(Guid Value);
+public sealed record NotificationId(Guid Value) : IValueObject<Guid>;
 
 /// <summary>An administrator's message title, plain text.</summary>
-public sealed record MessageTitle(string Value)
+public sealed record MessageTitle(string Value) : IValueObject<string>
 {
     public const int MaxLength = 200;
 }
 
 /// <summary>An administrator's message body, plain text.</summary>
-public sealed record MessageBody(string Value)
+public sealed record MessageBody(string Value) : IValueObject<string>
 {
     public const int MaxLength = 4000;
 }
