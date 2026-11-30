@@ -1,6 +1,10 @@
-@* The user's inbox, as the bell's modal shows it: filtered by unread and by kind, paged, newest first. It loads when the
-   modal opens it and reloads on the user's signal and the poll while the modal stays open. *@
+@* The user's inbox, as the app bar panel's modal shows it (the inbox section's body): filtered by unread and by kind,
+   paged, newest first. It loads when the modal opens it and reloads on the user's signal and the poll while the modal
+   stays open. *@
 @inherits NotificationLiveComponent
+<style>
+    .sergin-notification-row + .sergin-notification-row { border-top: 1px solid var(--mud-palette-lines-default); }
+</style>
 
 @if (problem is not null)
 {

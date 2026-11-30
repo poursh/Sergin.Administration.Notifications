@@ -44,7 +44,9 @@ public sealed class NotificationsModule : ISerginWebApiModule, ISerginWebUiModul
 
     public IReadOnlyCollection<SerginNavItem> NavItems => NotificationsNavigation.Items;
 
-    public IReadOnlyCollection<Type> AppBarComponents => [typeof(NotificationBell)];
+    public IReadOnlyCollection<Type> AppBarComponents => [];
+
+    public IReadOnlyCollection<SerginAppBarPanelSection> AppBarPanelSections => NotificationsAppBar.Sections;
 
     public IReadOnlyCollection<Type> PageBannerComponents => [typeof(NotificationBanner)];
 

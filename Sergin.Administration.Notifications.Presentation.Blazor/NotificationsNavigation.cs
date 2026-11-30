@@ -8,7 +8,7 @@ namespace Sergin.Administration.Notifications.Presentation.Blazor;
 /// <summary>
 /// The module's drawer entries, in the shared Administration group. Each entry is also named individually, so a
 /// breadcrumb step reads the same label and href as the drawer. A user's own notifications have no entry: the inbox is
-/// the app bar bell's modal, so a reader with no administrator permission sees nothing of this module in the drawer.
+/// a section of the app bar panel (<see cref="NotificationsAppBar"/>), so a reader with no administrator permission sees nothing of this module in the drawer.
 /// </summary>
 public static class NotificationsNavigation
 {

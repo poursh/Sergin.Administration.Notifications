@@ -7,9 +7,9 @@ using Sergin.SharedKernel.Application.Securities.Users;
 namespace Sergin.Administration.Notifications.Presentation.Blazor.Notifications.Components;
 
 /// <summary>
-/// The reader's notification summary, one per circuit (scoped), which the bell and the banner both render: they poll and
+/// The reader's notification summary, one per circuit (scoped), which the app bar panel's inbox section (its watcher and actions) and the banner all render: they poll and
 /// hear the signal on their own, but a reload arriving while a load is out joins it, and one arriving within
-/// <see cref="FreshFor"/> of the last load reuses its answer, so a tick or a signal costs one read for both. A change
+/// <see cref="FreshFor"/> of the last load reuses its answer, so a tick or a signal costs one read for all. A change
 /// makes the next reload read again: the source hears the user's signal itself (subscribed by <see cref="Listen"/> before
 /// either component, so it is told first), and a component that wrote calls <see cref="Invalidate"/>. Every call but the
 /// signal's comes from the circuit's synchronization context, so only the generation needs to be thread-safe. It also
@@ -37,6 +37,9 @@ public sealed class NotificationSummarySource(
 
     /// <summary>Whether the reader may open the Task runs page, as of the last load.</summary>
     public bool CanOpenTaskRuns { get; private set; }
+
+    /// <summary>The unread count of the last successful answer, or null while none was read.</summary>
+    public int? LastUnreadCount => last is { IsError: false } answer ? answer.Value.UnreadCount : null;
 
     /// <summary>Hears the user's signal, once; a component calls it before it subscribes itself.</summary>
     public void Listen()
