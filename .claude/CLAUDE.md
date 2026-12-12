@@ -1,35 +1,107 @@
-# CLAUDE.md
+# Notifications module
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Schema `nt`, routes `/nt/`, texts `notifications.*`, permissions `permission.nt.*`, module name `Notifications`.
+Stores and shows notifications: the app bar panel's inbox section and a banner. Its one own producer is the admin message.
 
-## Overview
+- A producer anywhere raises a notification through SharedKernel (`INotificationOutbox`, or a translator). This module consumes it.
+- This module never decides whether to notify or whom. The producer does.
+- Design: the host repo's `docs/superpowers/specs/2026-11-25-notification-center-design.md`. The SharedKernel contract: its CLAUDE.md, "Notifications".
 
-Sergin.Administration.Notifications is the Notifications module (Postgres schema `nt`, module name `Notifications`, text key segment `notifications`, routes under `/nt/`, permissions `permission.nt.*`) of the **Sergin** platform, a .NET 10 modular monolith whose host repo, **Sergin.MeterMinder**, composes it with **DeviceManagement**, **UserAccess** and **Settings**. It sits beside UserAccess and Settings under `src/Modules/Administration/` and shares their "Administration" drawer group. It stores and shows notifications: a producer anywhere on the platform raises one through SharedKernel's contract (`INotificationOutbox`, or a translator on its aggregate's event) and this module consumes it, keeps it per user or per audience scope, and shows it in the app bar panel's inbox section and a banner. It has one producer of its own, the admin **message**. It never decides policy: the producer decides whether to notify and whom. Design: the host repo's `docs/superpowers/specs/2026-11-25-notification-center-design.md`; the SharedKernel contract (kinds, catalog, event, `INotificationOutbox`, task alerts, shell slots) is in SharedKernel's `.claude/CLAUDE.md` "Notifications".
+## Embed-only
 
-**This repo is embed-only**, like Settings: no solution file, no `Directory.Build.props`/`Directory.Packages.props`. It compiles only as a git submodule at `src/Modules/Administration/Notifications/` inside a host (today [Sergin.MeterMinder](https://github.com/poursh/Sergin.MeterMinder)) that also provides `Sergin.SharedKernel`. `dotnet build`/`dotnet test` run against the host's solution; the host's root `CLAUDE.md` holds every cross-module convention. Composing it takes **two** `ProjectReference`s (`Sergin.Administration.Notifications` and `...Presentation.Blazor`) and one `new NotificationsModule()`. A host without the module still composes: producers depend on SharedKernel only, and a raised notification then stays in that module's outbox.
+No solution file and no props files. Builds only as a submodule at `src/Modules/Administration/Notifications/` in a host that also has SharedKernel.
 
-## Current state
+- To compose it, a host adds two `ProjectReference`s (`Sergin.Administration.Notifications` and `...Presentation.Blazor`) and `new NotificationsModule()`.
+- A host without this module still composes. Raised notifications then stay in the producer's outbox.
 
-One aggregate, `Notification`, with a child, `NotificationReceipt`. A **declared kind** is the one produced here: `nt.message.sent` (`Notification.MessageKind`, declared as `MessageNotifications.Message` with `NotificationKind.CreateAuthored`, so the outbox refuses to raise it: it is only ever a direct write). Kind names are `<schema>.<resource>.<verb>` with at least three segments, so it is `nt.message.sent`, not `nt.message` (the spec's first wording was a slip).
+## The aggregate
 
-- **`Notification`** (`Notifications/` in every layer): `Audited().SoftDeletable()`, **not** versioned, **not** scoped (a notification is read by reach, not by the current scope). Exactly one recipient, by the check `ck_notification_one_recipient`: `RecipientUserId` or `AudienceScopeId` (with `AudienceScopePath`, the ltree path stored when it was raised). Also `Kind`, `Arguments` (a jsonb list of `NotificationArgument`, data shown as stored or a declared text's key the reader's culture translates), `RequiredPermission` (narrows an audience: only holders of it on the audience scope), `Title`/`Body` (set only for `nt.message.sent`), the subject (`SubjectSchema`/`SubjectRoot`/`SubjectId`), `Href`, `Importance` (`Normal`/`Important`, stored by name, from SharedKernel.Domain), `RaisedAtUtc`, `ExpiresAtUtc` and `SourceEventId` (unique, the dedupe key). `Notification.Raise(...)` is the domain-typed factory the consumer calls; `Notification.CreateMessage(...)` builds an admin message. `NotificationReceipt` is keyed by notification and user and holds `ReadAtUtc`/`AcknowledgedAtUtc`; `MarkRead`/`Acknowledge` on the root state the rule (never fail, repeat-safe, first timestamp wins), but the receipt commands do not go through them: they write set-based (see Receipts). The receipt gets no repository. `NotificationImportance` and `NotificationArgument` live in `SharedKernel.Domain/Notifications` so `.Domain` references nothing above it.
-- **The consumer.** `NotificationRaisedHandler` (`Application/Notifications/Consumers`) handles SharedKernel's `NotificationRaisedIntegrationEvent` (`sk.notifications.raised.v1`) by deriving from `InboxIntegrationEventHandler`: inbox dedupe, one save, then `OnCommittedAsync` publishes `INotificationSignal` (user recipient: `Publish(userId)`; audience: `PublishBroadcast()`). An audience whose scope has no path (deleted or unknown, via `IScopePathResolver`) stores nothing and logs a warning; the delivery is final, not retried. The consumer maps the event onto `Notification.Raise`; a task alert (`sys.task.*`) lands here like any other kind. **A host without UserAccess** composes this module, but nothing answers the reach (`IScopeDirectory`, `IScopePathResolver`) with a real tree, so audience notifications other than to the root are dropped by the consumer (no path) and only user notifications reach an inbox.
-- **Signal.** `INotificationSignal` (`.Application.Contracts`, namespace `Sergin.Administration.Notifications.Application`, so the RCL can use it without `.Application`; `NotificationSignal` is the singleton in `.Application`) is a thin layer over SharedKernel's `InProcessSubscriptions<TArg>`, the same core as `RunNotifier`: `Subscribe(userId, callback)`, `Publish(userId)`, `PublishBroadcast()`. In-process only; a multi-host deployment relies on the poll.
-- **Reach** (spec section 5). `NotificationReachResolver` builds a `NotificationReach` for the caller: live reachable scope ids from `IScopeDirectory.GetReachableAsync`, the caller's grant paths from `IScopeDirectory.GetGrantReachAsync` (per-grant paths, which `GetReachableAsync` loses by expanding subtrees), and, per narrowing permission, the `GetReachAsync` entries as parallel arrays. `NotificationVisibilitySql` (`Infrastructure/.../Repositories/Queries`) holds the one predicate (`Visible`, `Acknowledgeable` for the banner reach) and the parameters, shared by `NotificationQueryRepository` and `NotificationReceiptWriter`, so what is shown is what can be marked. A system identity sees nothing here. **A notification is visible when** it is addressed to the caller; or it is an audience notification and the caller holds a grant on the audience scope, below it or above it (any active grant's reach, expired, not-yet-valid and deactivated ones excluded), narrowed by `RequiredPermission` when set; a retracted or expired one is never visible. **The banner** is stricter: an unacknowledged `Important` audience notification shows only to a caller with a grant **at or below** the audience (a root administrator reads it in the inbox but is not bannered by a regional message).
-- **Own-inbox reads** (untyped, permission-free): `GetMyInboxQueryCommand` (paged, `UnreadOnly`, `Kind`; `Term`/`Filtering`/`Sorting` are not read) and `GetMyNotificationSummaryQuery` (unread count plus the oldest unacknowledged Important banner). `NotificationRenderer` renders a row in the current UI culture from the kind's declared title and body and its arguments; a data argument named `Task` shows the task's view label through `TaskCatalog`/`ITaskLabels` (the raw name when unknown); an unknown kind shows `NotificationTexts.UnknownKind`.
-- **Receipts** (untyped `ISystemCommand`s, no policy, no expected version): `MarkNotificationsReadCommand` (dedupes ids, at most `MaxIds` = 100; one not visible is a bare `Error.NotFound()` and nothing is saved), `MarkAllNotificationsReadCommand` (visible ids only), `AcknowledgeNotificationCommand` (not found unless the notification is visible, `Important` and in the caller's banner reach; retracted or unknown is not found; twice succeeds). Each is **one SQL statement** through `INotificationReceiptWriter`/`NotificationReceiptWriter`: `INSERT ... SELECT` over the visibility predicate with `ON CONFLICT (notification_id, user_id) DO UPDATE` keeping the first timestamps, so two concurrent first writes (two tabs, a double click) both succeed on one row, and acknowledging a region-wide message loads no other user's receipt. The change tracker never sees these rows, so the writer stamps their audit columns itself (`created_*` the caller on insert, `modified_*` when a timestamp changes); a retract still soft-deletes them through the root's cascade. Then the caller's signal is published.
-- **Messages** (the admin producer). `SendMessageCommand` (`ICreateCommand`, `permission.nt.messages.send` required; the handler **also** checks Send on `AudienceScopeId` through `IScopeAuthorization`, so a regional manager cannot send above the region), `RetractMessageCommand` (`IDeleteCommand`, a soft delete, no expected version: out of Read reach is not found, in reach without Send is forbidden; retracted twice is not found), `GetMessageListQueryCommand`/`GetMessageByIdQueryCommand` (`permission.nt.messages.read`). A message is addressed `Audience(scope, null)`: **there is no permission form on an admin message**. The list (`MessageQueryRepository`) shows only messages whose audience the caller's Read grants reach, at or above the audience; one whose scope was deleted stays listed with `ScopeDeleted` and an empty `ScopeName` (a scope missing from `GetReachableAsync` is a deleted one; a moved scope is not flagged, `audience_scope_path` being rewritten). The title is capped at 200 and the body at 4000 characters, shown as typed (plain text). **Expiry is a date**: the form's `MessageExpiryInput` takes a day and the UI converts it to the end of that day in the viewer's zone (`IUiTimeZoneStore`, `Sergin:TimeZone` fallback) as UTC; `SendMessageCommandValidator` refuses one in the past (`notifications.notifications.errors.expiry-in-past`). Send and Retract broadcast the signal. WebApi endpoints (`/messages`) are live but unhosted.
-- **Retention.** `NotificationOptions` (`Sergin:Notifications`, `.Application.Contracts`, validated at start naming the key by `NotificationOptionsValidator`): `SummaryPollInterval` (60 s, 1 s to 1 h), `Retention` (90 d, 1 to 3650 days) and `PurgeInterval` (1 h, 1 s to 1 d). `NotificationPurgeService` (a `BackgroundService` in the composition root, since Infrastructure has no Hosting reference) waits `PurgeInterval`, then `NotificationPurger` hard-deletes rows **raised more than `Retention` ago** (retracted ones included; receipts go by the cascading FK); an expired row is kept until then, hidden from the inbox and summary at read time but still listed, with its counts, in the admin Messages list. A stray `OperationCanceledException` is logged and the loop continues; only the stopping token ends it.
-- **Scope moves.** `AudiencePathRewriteHandler` (`Infrastructure/Notifications`) is an `IIntegrationEventHandler<ScopesMovedIntegrationEvent>` that re-reads each moved scope's current path through `IScopePathResolver` and rewrites `audience_scope_path` (one UPDATE per scope, unknown scopes skipped; deliberately not an inbox handler, being idempotent by construction like SharedKernel's `ScopePathRewriteHandler`). After a move the banner follows the holders at or below the audience's new place; ancestors get inbox and unread only.
-- **UI.** `NotificationsModule` implements `ISerginWebApiModule` and `ISerginWebUiModule`: `NavGroup` is `SerginNavGroups.Administration`, `NavCaption` `NotificationsUiTexts.MenuTitle` ("Notifications"), `AppBarPanelSections => NotificationsAppBar.Sections` (one `SerginAppBarPanelSection`: watcher `NotificationPanelWatcher`, body `NotificationInbox`, actions `NotificationPanelActions`, `RecordsFinishedRuns` true, order 100) and `PageBannerComponents => [NotificationBanner]`; `AppBarComponents` is empty now (the panel and the slots; see SharedKernel). `NotificationsNavigation` has one entry, **Messages** (`/nt/messages`, requires `permission.nt.messages.read`, Order 510). **There is no inbox page and no Inbox drawer entry** (removed 2026-11-29: a reader with no administrator permission saw an Inbox under Administration); a user's own notifications are only the panel's inbox section (the old bell component is gone). The panel and banner sit outside the shell's `scopeReady`/`@key` block (the inbox is per user, not per scope), and the inbox inside the panel's modal derive from `NotificationLiveComponent` (load after first render, subscribe to the user's signal and the broadcast, single-flight reload at most once a second with one trailing reload, `PeriodicTimer` poll at `SummaryPollInterval`; a failed read hides the component and is logged, the poll keeps going), and are never prerendered; a run of failed reads logs its first and the recovery, not every tick. The panel's watcher and the banner render one summary: `NotificationSummarySource` (RCL, scoped, so one per circuit) joins a load already out and reuses an answer younger than a second unless something changed (it hears the user's signal itself, subscribed before either component, and a component that wrote calls `Invalidate()`), so a tick or a signal is one read for the watcher, the actions and the banner. The banner's Acknowledge is disabled while it is sent. Message bodies keep their line breaks (`white-space: pre-line` in the banner, the row and the message detail's `MessageBodyValue`). The inbox is the panel section's body, `NotificationInbox` in the shell's modal (the whole inbox: paged 10, unread filter, kind filter (catalog kinds plus Message), a row is marked read when opened and closes the modal, Acknowledge), which loads itself while the modal renders it, with Mark all read in the section's actions (`NotificationPanelActions`) and Close in the modal's. `NotificationPanelWatcher` reports the unread count (dot and label) through `SerginAppBarPanelSectionContext.ReportAsync` and hides the section on a failed read; a row's link closes the panel through `CloseAsync`. Tests render `NotificationInbox` directly: an inline `MudDialog` shows from `OnAfterRender`, which the in-process `HtmlRenderer` never runs. `NotificationLinkResolver` gives a row's link: the `Href` as given if it is site-relative (a `//host`, `https://` or control-character value is ignored, so a notification cannot send a reader off-site), else the subject through `AggregateViewRegistry` `Routes.Detail`, else none. A link to the Task runs page (`TaskNotifications.RunsRoute`, a multi-record run's alert) is dropped unless the reader holds `permission.sys.tasks.manage` on any scope (`CanOpenTaskRunsAsync`, checked with each load, as the nav checks). A failed task alert's `Error` shows the declared text of its stored `ErrorCode` (`ErrorTexts.Declared`) in the reader's language when one exists, else the stored description. The message pages (`/nt/messages`, `/nt/messages/{id}`, `/nt/messages/new`) are **generated** (`NotificationViewConfiguration`); the audience picker `MessageAudienceInput`, the multi-line `MessageBodyInput` and `MessageExpiryInput` are form components, and Retract is the detail's delete with `RetractConfirm`.
-- Texts: `NotificationTexts` (`notifications.notifications`, `.Application.Configurations`: `FieldText`s, importance values, `Singular`, the message kind's title and body, `UnknownKind`, `ExpiryInPast`) and `NotificationsUiTexts` (RCL root: one class, `MenuTitle`, the `bell.*` and `messages.*` texts, filters, `KindMessage`; never a second class, a second `MenuTitle` is a duplicate key). The `fa` translations are in the host's `dev-seed.sql`.
-- `NotificationsDbContext` (`.Infrastructure.Data`) maps schema `nt`, overrides `AggregateFeatures`, and **implements `IOutboxDbContext`** (the consumer's inbox and the module's outbox are in the one migration). The module has exactly one migration, `InitialCreate` (file-scoped namespace, converted by hand), holding `notification` (with the one-recipient and soft-delete CHECKs, unique `source_event_id`, and partial indexes over live rows for the recipient and audience reads), `notification_receipt`, and the outbox and inbox tables. A later schema change adds a migration after it. A dev database created before the indexes were added needs the one-time reset described in the host's CLAUDE.md.
+`Notification` (`Notifications/`), with child `NotificationReceipt`. `Audited().SoftDeletable()`. **Not** versioned, **not** scoped: it is read by reach, not by current scope.
 
-## Conventions specific to this module
+- Exactly one recipient (CHECK `ck_notification_one_recipient`): `RecipientUserId` or `AudienceScopeId` (plus `AudienceScopePath`).
+- Also: `Kind`, `Arguments` (jsonb), `RequiredPermission` (narrows an audience), `Title`/`Body` (messages only), subject, `Href`, `Importance` (`Normal`/`Important`), `RaisedAtUtc`, `ExpiresAtUtc`, `SourceEventId` (unique, for duplicates).
+- Factories: `Notification.Raise(...)` (the consumer), `Notification.CreateMessage(...)` (an admin message).
+- `NotificationReceipt` is keyed by notification and user: `ReadAtUtc`, `AcknowledgedAtUtc`. No repository.
+- The module's own kind is `nt.message.sent`. It is declared with `CreateAuthored`, so the outbox refuses to raise it. It is only written directly.
 
-- Permissions are not scoped and named `permission.nt.<resource>.<action>`: `MessagePermissions.Send` and `Read`, registered by `NotificationAggregateFeatureConfiguration` next to `.Texts(NotificationTexts.Category)`, the `Named(...)` heading and `builder.Notifications(MessageNotifications.Message)`. **Declare `Texts(...)` together with `Permissions(...)`**, as in Settings, or a permission's label key moves later.
-- Every page route starts with `/nt/`; the host refuses to start otherwise.
-- A producer never references this module. A new kind is declared by the producing module (`NotificationKind.Create(...)`, registered in its aggregate's feature configuration), with its title and body as texts; this module needs no change to show it.
-- **Test isolation**: a test never raises an audience notification to the real Root scope or to any scope outside its own `RbacScenario` tree, or it appears in every other test's exact counts and banners. A user-addressed notification, or one inside the test's own tree, is safe.
-- **At-least-once and unordered**: the relay may deliver twice and out of order; the inbox plus the unique `source_event_id` make the consumer idempotent. A receipt insert race on the very first concurrent read or acknowledge of a notification (a double click, two tabs) can still surface as a unique-violation error once; the next attempt succeeds.
-- Composing the module into a host takes **two** `ProjectReference`s and one `new NotificationsModule()`; the host needs no other change.
+## Consumer
+
+`NotificationRaisedHandler` handles `sk.notifications.raised.v1`. It derives from `InboxIntegrationEventHandler`.
+
+- After commit it publishes `INotificationSignal`: `Publish(userId)` or `PublishBroadcast()`.
+- An audience scope with no path (deleted or unknown) stores nothing and logs a warning. Not retried.
+- Without UserAccess in the host, only user notifications (and root audience) arrive.
+
+## Reach: who sees what
+
+One predicate, `NotificationVisibilitySql`, shared by the reads and the receipt writer. What is shown is what can be marked.
+
+A notification is visible when:
+- it is addressed to the caller, or
+- it is an audience notification and the caller has an active grant at, below or above the audience scope, narrowed by `RequiredPermission` if set,
+- and it is not retracted and not expired.
+
+The **banner** is stricter: an unacknowledged `Important` audience notification shows only to a caller with a grant **at or below** the audience. A root administrator sees a regional message in the inbox but gets no banner.
+
+A system identity sees nothing.
+
+## Slices
+
+| Slice | Kind | Policy |
+|---|---|---|
+| `GetMyInboxQueryCommand`, `GetMyNotificationSummaryQuery` | own reads | none |
+| `MarkNotificationsReadCommand` (max 100 ids), `MarkAllNotificationsReadCommand`, `AcknowledgeNotificationCommand` | `ISystemCommand` | none |
+| `SendMessageCommand` | create | `permission.nt.messages.send`, and the handler checks it on the audience scope too |
+| `RetractMessageCommand` | delete (soft) | Read reach, then Send |
+| `GetMessageListQueryCommand`, `GetMessageByIdQueryCommand` | reads | `permission.nt.messages.read` |
+
+- **Receipts are one SQL statement each** (`NotificationReceiptWriter`): `INSERT ... SELECT` over the visibility predicate with `ON CONFLICT DO UPDATE` keeping the first timestamps. Two tabs or a double click both succeed.
+  - The change tracker never sees these rows, so the writer stamps the audit columns itself.
+  - An id not visible is `Error.NotFound()` and nothing is saved.
+- **Messages**: addressed to a scope with no permission narrowing. Title max 200, body max 4000, plain text.
+  - Expiry is a date. The UI converts it to the end of that day in the viewer's zone. A past date is refused.
+  - The list shows messages whose audience the caller's Read grants reach. A message on a deleted scope stays listed with `ScopeDeleted`.
+
+## Retention
+
+`Sergin:Notifications`, validated at start:
+
+| Key | Default | Range |
+|---|---|---|
+| `SummaryPollInterval` | 60 s | 1 s to 1 h |
+| `Retention` | 90 d | 1 to 3650 days |
+| `PurgeInterval` | 1 h | 1 s to 1 d |
+
+`NotificationPurgeService` hard-deletes rows raised more than `Retention` ago. An expired row stays until then: hidden from the inbox, still in the admin list.
+
+## Scope moves
+
+`AudiencePathRewriteHandler` handles `sk.scopes.moved.v1` and rewrites `audience_scope_path`. Idempotent by construction, so not an inbox handler.
+
+## UI
+
+- No inbox page and no Inbox nav entry. A user's own notifications live only in the app bar panel's section.
+- Nav: one entry, **Messages** (`/nt/messages`, `permission.nt.messages.read`, Order 510), caption "Notifications" in the Administration group.
+- Message pages are generated (`NotificationViewConfiguration`). Form components: `MessageAudienceInput`, `MessageBodyInput`, `MessageExpiryInput`.
+- Panel section (`NotificationsAppBar.Sections`): watcher `NotificationPanelWatcher`, body `NotificationInbox`, actions `NotificationPanelActions`.
+- Banner: `PageBannerComponents => [NotificationBanner]`.
+- Live components derive from `NotificationLiveComponent`: load after first render, subscribe to the signal, reload at most once a second, poll at `SummaryPollInterval`. Never prerendered. A failed read hides the component and logs once.
+- `NotificationSummarySource` (scoped, one per circuit) shares one summary read between watcher, actions and banner.
+- `NotificationLinkResolver`: a site-relative `Href` only (never off-site), else the subject's detail route, else none. A link to Task runs needs `permission.sys.tasks.manage`.
+- Tests render `NotificationInbox` directly. An inline `MudDialog` shows from `OnAfterRender`, which the test renderer never runs.
+
+## Texts
+
+- `NotificationTexts` (`.Application.Configurations`): fields, importance values, `Singular`, the message kind's title and body, `UnknownKind`, `ExpiryInPast`.
+- `NotificationsUiTexts` (RCL root): one class only. A second `MenuTitle` would be a duplicate key.
+- **Declare `Texts(...)` with `Permissions(...)`** in `NotificationAggregateFeatureConfiguration`.
+- A new kind is declared by its producer (`NotificationKind.Create(...)`). This module needs no change to show it.
+
+## Database
+
+- `NotificationsDbContext`, schema `nt`, implements `IOutboxDbContext`.
+- One migration, `InitialCreate`: `notification` (CHECKs, unique `source_event_id`, partial indexes), `notification_receipt`, outbox and inbox tables.
+
+## Tests
+
+**Isolation rule**: never raise an audience notification to the real Root scope or outside your own `RbacScenario` tree. It would show up in every other test's counts and banners.
